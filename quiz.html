@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quiz · St John Trauma</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="brand">
+      <a class="brand-mark" href="index.html">
+        <div class="brand-glyph">SJA</div>
+        <div class="brand-text">
+          <strong>Weekly drill</strong>
+          <span id="brand-sub">Answer carefully — best score counts</span>
+        </div>
+      </a>
+      <div class="brand-actions" id="brand-actions"></div>
+    </header>
+
+    <!-- QUIZ -->
+    <section id="view-quiz">
+      <div class="progress"><i id="progress-fill"></i></div>
+
+      <div class="quiz-head">
+        <div class="quiz-meta">Question <strong id="q-index">1</strong> / <span id="q-total">0</span></div>
+        <div class="quiz-tag tag-primary" id="q-tag">Primary survey</div>
+      </div>
+
+      <div class="card question-card">
+        <h2 class="q-stem" id="q-stem">Loading…</h2>
+        <div class="q-context" id="q-context"></div>
+        <div class="options" id="q-options"></div>
+
+        <div class="note" id="q-note">
+          <div class="note-label">Trainer note</div>
+          <p id="q-note-text"></p>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-next" disabled>Lock answer</button>
+      </div>
+    </section>
+
+    <!-- RESULT -->
+    <section id="view-result" class="hidden">
+      <div class="card card-pad-lg text-center">
+        <div class="score-ring" id="score-ring" style="--pct:0">
+          <div class="score-value"><span id="score-num">0</span><small>%</small></div>
+        </div>
+        <h2 class="section-title" id="result-title" style="font-size:26px">Drill complete</h2>
+        <p class="lead" id="result-sub" style="margin:0 auto"></p>
+        <p class="small muted mt-12" id="result-meta"></p>
+      </div>
+
+      <div class="card card-pad">
+        <h3 class="section-title">Score by dimension</h3>
+        <div class="dim">
+          <div class="dim-top"><b>Primary survey · DRABCD</b><span id="d1">0%</span></div>
+          <div class="dim-track"><div class="dim-fill" id="f1" style="background:var(--accent)"></div></div>
+        </div>
+        <div class="dim">
+          <div class="dim-top"><b>Team roles · Num 1–4</b><span id="d2">0%</span></div>
+          <div class="dim-track"><div class="dim-fill" id="f2" style="background:var(--violet)"></div></div>
+        </div>
+        <div class="dim">
+          <div class="dim-top"><b>Report · treat · reassess</b><span id="d3">0%</span></div>
+          <div class="dim-track"><div class="dim-fill" id="f3" style="background:var(--teal)"></div></div>
+        </div>
+        <div class="dim">
+          <div class="dim-top"><b>Return to DRABCD gate</b><span id="d4">0%</span></div>
+          <div class="dim-track"><div class="dim-fill" id="f4" style="background:var(--navy)"></div></div>
+        </div>
+      </div>
+
+      <div class="card card-pad">
+        <h3 class="section-title">Focus next</h3>
+        <ul class="focus-list" id="focus-list"></ul>
+      </div>
+
+      <div class="btn-row mt-16">
+        <a class="btn btn-accent" href="quiz.html" id="btn-retry">Run the drill again</a>
+        <a class="btn btn-ghost" href="leaderboard.html">Leaderboard</a>
+      </div>
+      <p class="foot">Your best score this week is what counts on the board.</p>
+    </section>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/firebase-adapter.js"></script>
+  <script>
+    (async function () {
+      await Promise.all([Auth.ready(), Store.ready()]);
+      const sess = Auth.current();
+      if (!sess || sess.role !== "student") {
+        location.href = "index.html";
+        return;
+      }
+
+      const DIM_MAP = { primary: 1, roles: 2, loop: 3, gate: 4 };
+      const startedAt = Date.now();
+
+      // Shuffle but keep answer mapping; limit to 10 for weekly drill length
+      const published = Store.getPublishedQuiz();
+      const all = Store.getQuizQuestions(published);
+      const QUESTIONS = shuffle(all.slice()).slice(0, 10).map(function (q) {
+        const idx = q.options.map(function (_, i) { return i; });
+        shuffle(idx);
+        return {
+          id: q.id,
+          dim: q.dim,
+          tag: q.tag,
+          stem: q.stem,
+          context: q.context || "",
+          note: q.note || "",
+          options: idx.map(function (i) { return q.options[i]; }),
+          answer: idx.indexOf(q.answer)
+        };
+      });
+
+      const state = { index: 0, locked: false, results: [] };
+
+      function shuffle(arr) {
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+        }
+        return arr;
+      }
+
+      const $ = function (id) { return document.getElementById(id); };
+
+      function renderBrand() {
+        $("brand-actions").innerHTML =
+          '<span class="chip navy">' + sess.className + '</span>' +
+          '<div class="avatar">' + UI.initials(sess.name) + '</div>';
+      }
+
+      function setProgress(index, total) {
+        const pct = Math.round(((index + 1) / total) * 100);
+        $("progress-fill").style.width = pct + "%";
+      }
+
+      function renderQuestion() {
+        const q = QUESTIONS[state.index];
+        state.locked = false;
+
+        $("q-index").textContent = String(state.index + 1);
+        $("q-total").textContent = String(QUESTIONS.length);
+        $("q-stem").textContent = q.stem;
+        $("q-context").textContent = q.context;
+        $("q-context").style.display = q.context ? "" : "none";
+
+        const tag = $("q-tag");
+        tag.textContent = q.tag;
+        tag.className = "quiz-tag " + UI.dimClass(q.dim);
+
+        setProgress(state.index, QUESTIONS.length);
+
+        const box = $("q-options");
+        box.innerHTML = "";
+        q.options.forEach(function (text, i) {
+          const btn = document.createElement("button");
+          btn.className = "option";
+          btn.type = "button";
+          btn.innerHTML =
+            '<span class="option-key">' + String.fromCharCode(65 + i) + '</span>' +
+            '<span class="option-text"></span>';
+          btn.querySelector(".option-text").textContent = text;
+          btn.addEventListener("click", function () { selectOption(i); });
+          box.appendChild(btn);
+        });
+
+        $("q-note").classList.remove("show");
+        $("q-note-text").innerHTML = q.note;
+
+        const next = $("btn-next");
+        next.disabled = true;
+        next.textContent = "Lock answer";
+      }
+
+      function selectOption(i) {
+        if (state.locked) return;
+        const q = QUESTIONS[state.index];
+        const options = document.querySelectorAll(".option");
+        options.forEach(function (el) {
+          el.classList.remove("is-selected", "is-correct", "is-wrong");
+          el.disabled = true;
+        });
+        options[i].classList.add("is-selected");
+        state.locked = true;
+
+        const correct = i === q.answer;
+        options[q.answer].classList.add("is-correct");
+        if (!correct) options[i].classList.add("is-wrong");
+
+        state.results.push({
+          dim: q.dim,
+          correct: correct,
+          stem: q.stem,
+          note: q.note,
+          chosen: i,
+          answer: q.answer
+        });
+
+        $("q-note").classList.add("show");
+        const next = $("btn-next");
+        next.disabled = false;
+        next.textContent = state.index === QUESTIONS.length - 1 ? "See results" : "Next question";
+      }
+
+      function nextQuestion() {
+        if (!state.locked) return;
+        if (state.index < QUESTIONS.length - 1) {
+          state.index += 1;
+          renderQuestion();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } else {
+          finish();
+        }
+      }
+
+      function finish() {
+        const total = QUESTIONS.length;
+        const correct = state.results.filter(function (r) { return r.correct; }).length;
+        const pct = Math.round((correct / total) * 100);
+        const durationMs = Date.now() - startedAt;
+
+        // dimension breakdown
+        const dims = { primary: { c: 0, t: 0 }, roles: { c: 0, t: 0 }, loop: { c: 0, t: 0 }, gate: { c: 0, t: 0 } };
+        state.results.forEach(function (r) {
+          const d = dims[r.dim] || dims.primary;
+          d.t += 1;
+          if (r.correct) d.c += 1;
+        });
+
+        // persist score
+        const week = Store.weekKey();
+        Store.saveScore({
+          studentId: sess.uid,
+          name: sess.name,
+          className: sess.className,
+          week: week,
+          score: pct,
+          total: total,
+          correct: correct,
+          durationMs: durationMs,
+          dims: dims
+        });
+
+        $("view-quiz").classList.add("hidden");
+        $("view-result").classList.remove("hidden");
+
+        const ring = $("score-ring");
+        ring.style.setProperty("--pct", 0);
+        $("score-num").textContent = "0";
+        requestAnimationFrame(function () {
+          ring.style.setProperty("--pct", pct);
+          let n = 0;
+          const t = setInterval(function () {
+            n += 1;
+            $("score-num").textContent = String(Math.min(n, pct));
+            if (n >= pct) clearInterval(t);
+          }, 12);
+        });
+
+        const title =
+          pct === 100 ? "Trainer-ready." :
+          pct >= 80 ? "Strong case model." :
+          pct >= 60 ? "Solid — with gaps." :
+                      "Needs another pass.";
+        $("result-title").textContent = title;
+        $("result-sub").textContent =
+          pct >= 80
+            ? "You hold the flow well. Keep the return-to-DRABCD distinction sharp — that is where teams slip under pressure."
+            : "Drill the gate decisions and the report loop. Those two carry most of the marks in the trauma case.";
+
+        $("result-meta").textContent =
+          Store.weekLabel(week) + " · " + correct + "/" + total + " correct · " +
+          Math.round(durationMs / 1000) + "s · saved to leaderboard";
+
+        Object.keys(DIM_MAP).forEach(function (dim) {
+          const d = dims[dim] || { c: 0, t: 1 };
+          const p = Math.round((d.c / (d.t || 1)) * 100);
+          $("d" + DIM_MAP[dim]).textContent = p + "%";
+          $("f" + DIM_MAP[dim]).style.width = p + "%";
+        });
+
+        const missed = state.results.filter(function (r) { return !r.correct; }).slice(0, 4);
+        const list = $("focus-list");
+        if (!missed.length) {
+          list.innerHTML =
+            '<li><span class="focus-num">✓</span><div><b>Nothing missed.</b> Try again to hold the streak, or review past weeks on the board.</div></li>';
+        } else {
+          list.innerHTML = missed.map(function (m, i) {
+            return '<li><span class="focus-num">' + (i + 1) + '</span><div><b></b><br /><span class="note-text"></span></div></li>';
+          }).join("");
+          Array.prototype.forEach.call(list.querySelectorAll("li"), function (li, i) {
+            li.querySelector("b").textContent = missed[i].stem;
+            li.querySelector(".note-text").textContent = String(missed[i].note).replace(/<[^>]+>/g, "");
+          });
+        }
+
+        UI.toast("Score saved · " + pct + "%");
+      }
+
+      renderBrand();
+      if (published) {
+        $("brand-sub").textContent = published.name || "This week's quiz";
+      }
+      if (!QUESTIONS.length) {
+        $("q-stem").textContent = "No quiz is live right now.";
+        $("q-context").textContent = "Your trainer will publish this week’s quiz soon. Check back later.";
+        $("btn-next").disabled = true;
+      } else {
+        renderQuestion();
+      }
+      $("btn-next").addEventListener("click", nextQuestion);
+    })();
+  </script>
+</body>
+</html>

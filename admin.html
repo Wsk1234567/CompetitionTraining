@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin · St John Trauma Quiz</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/app.css" />
+  <style>
+    .quiz-item { padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); margin-bottom: 10px; }
+    .quiz-item.is-live { border-color: #B9D8CF; background: linear-gradient(180deg, #F3FBF8 0%, var(--surface) 60%); }
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .status-published { background: var(--teal-soft); color: var(--teal); }
+    .status-scheduled { background: var(--amber-soft); color: var(--amber); }
+    .status-draft { background: var(--canvas); color: var(--muted); border: 1px solid var(--line); }
+    .status-archived { background: var(--line); color: var(--ink-soft); }
+    .pick-list {
+      max-height: 260px; overflow-y: auto;
+      border: 1px solid var(--line); border-radius: 12px; padding: 8px;
+      background: var(--canvas);
+    }
+    .pick-row {
+      display: flex; gap: 10px; align-items: flex-start;
+      padding: 10px 10px; border-radius: 9px; cursor: pointer;
+      background: var(--surface); border: 1px solid transparent; margin-bottom: 6px;
+    }
+    .pick-row:hover { border-color: var(--line-strong); }
+    .pick-row.checked { border-color: var(--teal); background: var(--teal-soft); }
+    .pick-row input { margin-top: 3px; }
+    .pick-row .t { font-size: 13px; line-height: 1.45; }
+    .panel { animation: fade 0.25s ease both; }
+  </style>
+</head>
+<body>
+  <div class="shell wide">
+    <header class="brand">
+      <a class="brand-mark" href="index.html">
+        <div class="brand-glyph" style="background:var(--accent)">SJA</div>
+        <div class="brand-text">
+          <strong>Trainer admin</strong>
+          <span>Quiz sets &amp; question bank</span>
+        </div>
+      </a>
+      <div class="brand-actions" id="brand-actions"></div>
+    </header>
+
+    <!-- LOGIN -->
+    <section id="view-login">
+      <div class="card card-pad-lg" style="max-width:480px">
+        <div class="eyebrow">Trainer only</div>
+        <h1 class="display" style="font-size:32px">Manage the <em>drill</em>.</h1>
+        <p class="lead">Sign in with Google to create named quizzes, hold them until the right week, then publish.</p>
+
+        <button class="btn btn-google btn-block mt-24" id="btn-google" type="button">
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <div class="divider-or">or password</div>
+
+        <form id="login-form">
+          <div class="field">
+            <label for="username" id="username-label">Username</label>
+            <input id="username" type="text" placeholder="trainer" autocomplete="username" />
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input id="password" type="password" placeholder="••••••••" autocomplete="current-password" />
+          </div>
+          <button class="btn btn-ghost btn-block" type="submit">Sign in</button>
+          <p class="small muted mt-12">
+            Demo login: <b>trainer</b> / <b>stjohn2026</b>
+          </p>
+        </form>
+      </div>
+    </section>
+
+    <!-- DASHBOARD -->
+    <section id="view-admin" class="hidden">
+      <div class="tabs" id="main-tabs">
+        <button class="tab active" data-panel="quizzes">Quiz sets</button>
+        <button class="tab" data-panel="questions">Question bank</button>
+      </div>
+
+      <!-- QUIZ SETS PANEL -->
+      <div class="panel" id="panel-quizzes">
+        <div class="card card-pad">
+          <div class="flex-between">
+            <div>
+              <div class="eyebrow muted" style="margin-bottom:6px">Weekly papers</div>
+              <h2 class="section-title mt-0"><span id="quiz-count">0</span> quiz sets</h2>
+              <p class="small muted">
+                Only the <b>published</b> quiz is visible to students.
+                Keep the next one as draft or schedule it.
+              </p>
+            </div>
+            <button class="btn btn-accent" id="btn-new-quiz">+ New quiz set</button>
+          </div>
+
+          <div class="mt-20" id="quiz-list">
+            <div class="empty">No quiz sets yet. Create one for this week.</div>
+          </div>
+        </div>
+
+        <div class="card card-pad mt-16">
+          <div class="flex-between">
+            <h3 class="section-title mt-0">This week</h3>
+            <span class="chip accent" id="week-chip">—</span>
+          </div>
+          <div class="stats" style="margin:12px 0 0">
+            <div class="stat"><b id="stat-attempts">0</b><span>attempts</span></div>
+            <div class="stat"><b id="stat-students">0</b><span>students</span></div>
+            <div class="stat"><b id="stat-avg">—</b><span>average score</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- QUESTION BANK PANEL -->
+      <div class="panel hidden" id="panel-questions">
+        <div class="card card-pad">
+          <div class="flex-between">
+            <div>
+              <div class="eyebrow muted" style="margin-bottom:6px">Question bank</div>
+              <h2 class="section-title mt-0">
+                <span id="stat-total">0</span> questions ·
+                <span id="stat-active">0</span> active
+              </h2>
+              <p class="small muted">Pick from here when building a quiz set. Retired questions stay out of new quizzes.</p>
+            </div>
+            <button class="btn btn-accent" id="btn-new">+ New question</button>
+          </div>
+
+          <div class="tabs mt-16" id="filter-tabs">
+            <button class="tab active" data-filter="all">All</button>
+            <button class="tab" data-filter="primary">Primary</button>
+            <button class="tab" data-filter="roles">Roles</button>
+            <button class="tab" data-filter="loop">Report &amp; treat</button>
+            <button class="tab" data-filter="gate">Gates</button>
+            <button class="tab" data-filter="inactive">Retired</button>
+          </div>
+
+          <div class="q-list" id="q-list"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- QUESTION EDIT MODAL -->
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <h2 id="modal-title">New question</h2>
+      <p class="modal-sub" id="modal-sub">Fill in the stem, four options, and the correct answer.</p>
+
+      <form id="q-form">
+        <input type="hidden" id="q-id" />
+
+        <div class="field">
+          <label for="q-stem">Question</label>
+          <textarea id="q-stem" placeholder="What does the case system demand first?" required></textarea>
+        </div>
+
+        <div class="field">
+          <label for="q-context">Context line (optional)</label>
+          <input id="q-context" type="text" placeholder="Short scene setup shown above the options" />
+        </div>
+
+        <div class="field">
+          <label>Options</label>
+          <div class="field" style="margin-bottom:8px">
+            <input id="opt-0" type="text" placeholder="Option A" required />
+          </div>
+          <div class="field" style="margin-bottom:8px">
+            <input id="opt-1" type="text" placeholder="Option B" required />
+          </div>
+          <div class="field" style="margin-bottom:8px">
+            <input id="opt-2" type="text" placeholder="Option C" required />
+          </div>
+          <div class="field" style="margin-bottom:8px">
+            <input id="opt-3" type="text" placeholder="Option D" required />
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="q-answer">Correct answer</label>
+            <select id="q-answer">
+              <option value="0">A</option>
+              <option value="1">B</option>
+              <option value="2">C</option>
+              <option value="3">D</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="q-dim">Dimension</label>
+            <select id="q-dim">
+              <option value="primary">Primary survey</option>
+              <option value="roles">Team roles</option>
+              <option value="loop">Report &amp; treat</option>
+              <option value="gate">Return gate</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="q-tag">Tag label</label>
+          <input id="q-tag" type="text" placeholder="e.g. Primary survey" />
+        </div>
+
+        <div class="field">
+          <label for="q-note">Trainer note (shown after answering)</label>
+          <textarea id="q-note" placeholder="Why this is the right call…"></textarea>
+        </div>
+
+        <div class="btn-row mt-16">
+          <button class="btn btn-ghost" type="button" id="btn-cancel">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save question</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- QUIZ SET MODAL -->
+  <div class="modal-backdrop" id="quiz-modal">
+    <div class="modal" style="width:min(640px,100%)">
+      <h2 id="quiz-modal-title">New quiz set</h2>
+      <p class="modal-sub">Name it, choose the questions, then hold or publish.</p>
+
+      <form id="quiz-form">
+        <input type="hidden" id="quiz-id" />
+
+        <div class="field">
+          <label for="quiz-name">Quiz name</label>
+          <input id="quiz-name" type="text" placeholder="e.g. Quiz 1 — DRABCD &amp; Roles" required />
+          <div class="hint">Students will see this name on the home page.</div>
+        </div>
+
+        <div class="field">
+          <label>Pick questions <span class="muted" id="pick-count">(0 selected)</span></label>
+          <div class="pick-list" id="pick-list"></div>
+          <div class="hint" style="margin-top:8px">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-pick-all">Select all active</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-pick-none">Clear</button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="quiz-status">Publish state</label>
+            <select id="quiz-status">
+              <option value="draft">Hold as draft</option>
+              <option value="scheduled">Schedule</option>
+              <option value="published">Publish now</option>
+            </select>
+          </div>
+          <div class="field" id="f-publish-on">
+            <label for="quiz-publish-on">Publish on date</label>
+            <input id="quiz-publish-on" type="date" />
+            <div class="hint">Used when status is “Schedule”.</div>
+          </div>
+        </div>
+
+        <div class="btn-row mt-16">
+          <button class="btn btn-ghost" type="button" id="quiz-cancel">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save quiz set</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/firebase-adapter.js"></script>
+  <script>
+    (async function () {
+      await Promise.all([Auth.ready(), Store.ready()]);
+      const $ = function (id) { return document.getElementById(id); };
+      let sess = Auth.current();
+      let filter = "all";
+
+      /* ---------- brand ---------- */
+      function renderBrand() {
+        const el = $("brand-actions");
+        if (sess && sess.role === "trainer") {
+          el.innerHTML =
+            '<span class="chip accent">Trainer</span>' +
+            '<a class="btn btn-ghost btn-sm" href="leaderboard.html">Board</a>' +
+            '<button class="btn btn-ghost btn-sm" id="btn-logout">Log out</button>';
+          $("btn-logout").addEventListener("click", function () {
+            Auth.signOut().then(function () {
+              location.reload();
+            });
+          });
+        } else {
+          el.innerHTML = '<span class="chip"><span class="chip-dot"></span> Admin</span>';
+        }
+      }
+
+      function showAdmin() {
+        $("view-login").classList.add("hidden");
+        $("view-admin").classList.remove("hidden");
+        refresh();
+      }
+
+      function showLogin() {
+        $("view-login").classList.remove("hidden");
+        $("view-admin").classList.add("hidden");
+      }
+
+      function escapeHtml(s) {
+        return String(s == null ? "" : s)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /* ---------- question bank ---------- */
+      function refresh() {
+        const all = Store.getQuestions(true);
+        const active = all.filter(function (q) { return q.active !== false; });
+        $("stat-total").textContent = String(all.length);
+        $("stat-active").textContent = String(active.length);
+        $("week-chip").textContent = Store.weekLabel(Store.weekKey());
+
+        const weekScores = Store.getScores(Store.weekKey());
+        const unique = {};
+        weekScores.forEach(function (s) { unique[s.studentId] = true; });
+        $("stat-attempts").textContent = String(weekScores.length);
+        $("stat-students").textContent = String(Object.keys(unique).length);
+        $("stat-avg").textContent = weekScores.length
+          ? Math.round(weekScores.reduce(function (a, s) { return a + s.score; }, 0) / weekScores.length) + "%"
+          : "—";
+
+        renderQList(all);
+        renderQuizList();
+      }
+
+      function renderQList(all) {
+        const list = $("q-list");
+        let items = all;
+        if (filter === "inactive") items = all.filter(function (q) { return q.active === false; });
+        else if (filter !== "all") items = all.filter(function (q) { return q.dim === filter && q.active !== false; });
+
+        if (!items.length) {
+          list.innerHTML = '<div class="empty">No questions here yet.</div>';
+          return;
+        }
+
+        list.innerHTML = items.map(function (q) {
+          const retired = q.active === false;
+          return (
+            '<div class="q-item" data-id="' + q.id + '" style="' + (retired ? "opacity:.62" : "") + '">' +
+              '<div class="q-item-top">' +
+                '<div class="q-item-title">' + escapeHtml(q.stem) + '</div>' +
+                '<div class="q-item-actions">' +
+                  '<button class="icon-btn" data-act="edit" title="Edit">✎</button>' +
+                  '<button class="icon-btn" data-act="toggle" title="' + (retired ? "Restore" : "Retire") + '">' + (retired ? "↺" : "○") + '</button>' +
+                  '<button class="icon-btn danger" data-act="delete" title="Delete">×</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="q-item-meta">' +
+                '<span class="quiz-tag ' + UI.dimClass(q.dim) + '">' + escapeHtml(q.tag || q.dim) + '</span>' +
+                (retired ? '<span class="chip">retired</span>' : '<span class="chip"><span class="chip-dot"></span>active</span>') +
+                '<span class="chip">answer ' + String.fromCharCode(65 + (q.answer || 0)) + '</span>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
+      }
+
+      function openModal(q) {
+        $("modal").classList.add("show");
+        $("q-id").value = q ? q.id : "";
+        $("modal-title").textContent = q ? "Edit question" : "New question";
+        $("q-stem").value = q ? q.stem : "";
+        $("q-context").value = q ? (q.context || "") : "";
+        for (let i = 0; i < 4; i++) {
+          $("opt-" + i).value = q && q.options[i] ? q.options[i] : "";
+        }
+        $("q-answer").value = q ? String(q.answer) : "0";
+        $("q-dim").value = q ? (q.dim || "primary") : "primary";
+        $("q-tag").value = q ? (q.tag || "") : "";
+        $("q-note").value = q ? (q.note || "") : "";
+        $("q-stem").focus();
+      }
+
+      function closeModal() {
+        $("modal").classList.remove("show");
+      }
+
+      function saveFromForm(e) {
+        e.preventDefault();
+        const stem = $("q-stem").value.trim();
+        const opts = [0, 1, 2, 3].map(function (i) { return $("opt-" + i).value.trim(); });
+        if (!stem || opts.some(function (o) { return !o; })) {
+          UI.toast("Please fill the question and all four options.");
+          return;
+        }
+        const rec = {
+          id: $("q-id").value || undefined,
+          stem: stem,
+          context: $("q-context").value.trim(),
+          options: opts,
+          answer: Number($("q-answer").value),
+          dim: $("q-dim").value,
+          tag: $("q-tag").value.trim() || $("q-dim").selectedOptions[0].textContent,
+          note: $("q-note").value.trim(),
+          active: true
+        };
+        if (rec.id) {
+          const old = Store.getQuestion(rec.id);
+          if (old && old.active === false) rec.active = false;
+        }
+        Store.saveQuestion(rec);
+        closeModal();
+        UI.toast("Question saved");
+        refresh();
+      }
+
+      /* ---------- quiz sets ---------- */
+      function statusChip(q) {
+        const s = q.status || "draft";
+        const label = s === "published" ? "Live now"
+          : s === "scheduled" ? "Scheduled"
+          : s === "archived" ? "Archived"
+          : "Draft / held";
+        return '<span class="status-chip status-' + s + '">' + label + '</span>';
+      }
+
+      function renderQuizList() {
+        const quizzes = Store.getQuizzes();
+        $("quiz-count").textContent = String(quizzes.length);
+        const box = $("quiz-list");
+        if (!quizzes.length) {
+          box.innerHTML = '<div class="empty">No quiz sets yet. Create one for this week.</div>';
+          return;
+        }
+
+        box.innerHTML = quizzes.map(function (q) {
+          const isLive = q.status === "published";
+          const n = (q.questionIds || []).length;
+          const when = q.publishOn ? " · publishes " + q.publishOn : "";
+          const pub = q.publishedAt ? " · published " + new Date(q.publishedAt).toLocaleDateString() : "";
+          return (
+            '<div class="quiz-item' + (isLive ? " is-live" : "") + '" data-id="' + q.id + '">' +
+              '<div class="flex-between">' +
+                '<div class="grow">' +
+                  '<div class="flex" style="flex-wrap:wrap;gap:8px">' +
+                    statusChip(q) +
+                    '<strong style="font-size:15px">' + escapeHtml(q.name || "Untitled") + '</strong>' +
+                  '</div>' +
+                  '<div class="small muted mt-8">' +
+                    n + ' question' + (n === 1 ? "" : "s") + when + pub +
+                  '</div>' +
+                '</div>' +
+                '<div class="q-item-actions" style="flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">' +
+                  (isLive
+                    ? '<button class="btn btn-ghost btn-sm" data-qact="hold">Hold</button>'
+                    : '<button class="btn btn-primary btn-sm" data-qact="publish">Publish now</button>') +
+                  (q.status === "scheduled"
+                    ? '<button class="btn btn-ghost btn-sm" data-qact="hold">Cancel schedule</button>' +
+                      '<button class="btn btn-accent btn-sm" data-qact="publish">Publish now</button>'
+                    : '') +
+                  '<button class="btn btn-ghost btn-sm" data-qact="edit">Edit</button>' +
+                  (q.status === "archived"
+                    ? '<button class="btn btn-ghost btn-sm" data-qact="restore">Restore</button>'
+                    : '<button class="btn btn-ghost btn-sm" data-qact="archive">Archive</button>') +
+                  '<button class="btn btn-danger btn-sm" data-qact="delete">Delete</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
+      }
+
+      function renderPickList(selectedIds) {
+        const all = Store.getQuestions().filter(function (q) { return q.active !== false; });
+        const sel = selectedIds || [];
+        $("pick-list").innerHTML = all.map(function (q) {
+          const checked = sel.indexOf(q.id) >= 0;
+          return (
+            '<label class="pick-row' + (checked ? " checked" : "") + '" data-id="' + q.id + '">' +
+              '<input type="checkbox"' + (checked ? " checked" : "") + ' />' +
+              '<span class="t">' + escapeHtml(q.stem) + '</span>' +
+            '</label>'
+          );
+        }).join("") || '<div class="empty">No active questions. Add some in the question bank.</div>';
+        updatePickCount();
+      }
+
+      function selectedPickIds() {
+        return Array.prototype.map.call(
+          document.querySelectorAll("#pick-list .pick-row.checked"),
+          function (el) { return el.getAttribute("data-id"); }
+        );
+      }
+
+      function updatePickCount() {
+        const n = selectedPickIds().length;
+        $("pick-count").textContent = "(" + n + " selected)";
+      }
+
+      function openQuizModal(q) {
+        $("quiz-modal").classList.add("show");
+        $("quiz-id").value = q ? q.id : "";
+        $("quiz-modal-title").textContent = q ? "Edit quiz set" : "New quiz set";
+        $("quiz-name").value = q ? (q.name || "") : "";
+        $("quiz-status").value = q ? (q.status === "archived" ? "draft" : (q.status || "draft")) : "draft";
+        $("quiz-publish-on").value = q ? (q.publishOn || "") : "";
+        renderPickList(q ? (q.questionIds || []) : []);
+        syncPublishOnField();
+        $("quiz-name").focus();
+      }
+
+      function closeQuizModal() {
+        $("quiz-modal").classList.remove("show");
+      }
+
+      function syncPublishOnField() {
+        const s = $("quiz-status").value;
+        $("f-publish-on").style.opacity = s === "scheduled" ? "1" : "0.55";
+        $("quiz-publish-on").disabled = s !== "scheduled";
+      }
+
+      function saveQuizFromForm(e) {
+        e.preventDefault();
+        const name = $("quiz-name").value.trim();
+        const ids = selectedPickIds();
+        if (!name) { UI.toast("Give the quiz a name."); return; }
+        if (!ids.length) { UI.toast("Pick at least one question."); return; }
+
+        const status = $("quiz-status").value;
+        const publishOn = status === "scheduled" ? ($("quiz-publish-on").value || "") : "";
+
+        if (status === "scheduled" && !publishOn) {
+          UI.toast("Choose a publish date for scheduling.");
+          return;
+        }
+
+        const rec = {
+          id: $("quiz-id").value || undefined,
+          name: name,
+          questionIds: ids,
+          status: status === "published" ? "draft" : status, // save first, then publish via setQuizStatus
+          publishOn: publishOn || null
+        };
+        const saved = Store.saveQuiz(rec);
+
+        if (status === "published") {
+          Store.setQuizStatus(saved.id, "published");
+        }
+
+        closeQuizModal();
+        UI.toast(status === "published" ? "Quiz published to students" : "Quiz set saved");
+        refresh();
+      }
+
+      function onQuizAction(e) {
+        const btn = e.target.closest("[data-qact]");
+        if (!btn) return;
+        const item = btn.closest(".quiz-item");
+        const id = item.getAttribute("data-id");
+        const act = btn.getAttribute("data-qact");
+        const q = Store.getQuiz(id);
+        if (!q) return;
+
+        if (act === "edit") {
+          openQuizModal(q);
+        } else if (act === "publish") {
+          Store.setQuizStatus(id, "published");
+          UI.toast("“" + q.name + "” is live for students");
+          refresh();
+        } else if (act === "hold") {
+          Store.setQuizStatus(id, "draft");
+          UI.toast("“" + q.name + "” held as draft");
+          refresh();
+        } else if (act === "archive") {
+          Store.setQuizStatus(id, "archived");
+          UI.toast("Quiz archived");
+          refresh();
+        } else if (act === "restore") {
+          Store.setQuizStatus(id, "draft");
+          UI.toast("Quiz restored to draft");
+          refresh();
+        } else if (act === "delete") {
+          if (confirm("Delete this quiz set permanently?")) {
+            Store.deleteQuiz(id);
+            UI.toast("Quiz set deleted");
+            refresh();
+          }
+        }
+      }
+
+      /* ---------- init ---------- */
+      function init() {
+        renderBrand();
+
+        if (window.FirebaseMode && FirebaseMode.enabled) {
+          $("username-label").textContent = "Trainer email";
+          $("username").type = "email";
+          $("username").placeholder = "trainer@example.com";
+          const demoNote = $("login-form").querySelector("p");
+          if (demoNote) demoNote.textContent = "Use a Firebase Email/Password trainer account, or continue with Google.";
+        }
+
+        $("login-form").addEventListener("submit", async function (e) {
+          e.preventDefault();
+          const res = await Auth.signInWithPassword($("username").value, $("password").value);
+          if (res.ok) {
+            sess = res.user;
+            UI.toast("Signed in");
+            renderBrand();
+            showAdmin();
+          } else {
+            UI.toast(res.error || "Sign-in failed");
+          }
+        });
+
+        $("btn-google").addEventListener("click", function () {
+          const btn = this;
+          btn.disabled = true;
+          Auth.signInWithGoogle("trainer").then(function (res) {
+            btn.disabled = false;
+            if (!res.ok) {
+              if (res.error !== "cancelled") UI.toast(res.error || "Sign-in failed");
+              return;
+            }
+            sess = res.user;
+            if (sess.role !== "trainer") {
+              Auth.signOut().then(function () {
+                sess = null;
+                UI.toast("This Google account is not on the trainer allowlist.");
+                showLogin();
+              });
+              return;
+            }
+            UI.toast("Signed in");
+            renderBrand();
+            showAdmin();
+          }).catch(function () {
+            btn.disabled = false;
+            UI.toast("Sign-in failed");
+          });
+        });
+
+        if (sess && sess.role === "trainer") showAdmin();
+        else showLogin();
+
+        // main tabs
+        $("main-tabs").addEventListener("click", function (e) {
+          const tab = e.target.closest(".tab");
+          if (!tab) return;
+          Array.prototype.forEach.call($("main-tabs").querySelectorAll(".tab"), function (t) {
+            t.classList.remove("active");
+          });
+          tab.classList.add("active");
+          const panel = tab.getAttribute("data-panel");
+          $("panel-quizzes").classList.toggle("hidden", panel !== "quizzes");
+          $("panel-questions").classList.toggle("hidden", panel !== "questions");
+        });
+
+        // question bank
+        $("btn-new").addEventListener("click", function () { openModal(null); });
+        $("btn-cancel").addEventListener("click", closeModal);
+        $("q-form").addEventListener("submit", saveFromForm);
+        $("modal").addEventListener("click", function (e) {
+          if (e.target === $("modal")) closeModal();
+        });
+
+        $("filter-tabs").addEventListener("click", function (e) {
+          const tab = e.target.closest(".tab");
+          if (!tab) return;
+          Array.prototype.forEach.call($("filter-tabs").querySelectorAll(".tab"), function (t) {
+            t.classList.remove("active");
+          });
+          tab.classList.add("active");
+          filter = tab.getAttribute("data-filter");
+          refresh();
+        });
+
+        $("q-list").addEventListener("click", function (e) {
+          const btn = e.target.closest("[data-act]");
+          if (!btn) return;
+          const item = btn.closest(".q-item");
+          const id = item.getAttribute("data-id");
+          const act = btn.getAttribute("data-act");
+          const q = Store.getQuestion(id);
+          if (!q) return;
+
+          if (act === "edit") {
+            openModal(q);
+          } else if (act === "toggle") {
+            Store.toggleQuestion(id);
+            UI.toast(q.active === false ? "Question restored" : "Question retired");
+            refresh();
+          } else if (act === "delete") {
+            if (confirm("Delete this question permanently?")) {
+              Store.deleteQuestion(id);
+              UI.toast("Question deleted");
+              refresh();
+            }
+          }
+        });
+
+        // quiz sets
+        $("btn-new-quiz").addEventListener("click", function () { openQuizModal(null); });
+        $("quiz-cancel").addEventListener("click", closeQuizModal);
+        $("quiz-form").addEventListener("submit", saveQuizFromForm);
+        $("quiz-modal").addEventListener("click", function (e) {
+          if (e.target === $("quiz-modal")) closeQuizModal();
+        });
+        $("quiz-status").addEventListener("change", syncPublishOnField);
+        $("quiz-list").addEventListener("click", onQuizAction);
+
+        $("pick-list").addEventListener("click", function (e) {
+          const row = e.target.closest(".pick-row");
+          if (!row) return;
+          // let the checkbox toggle first
+          setTimeout(function () {
+            const cb = row.querySelector("input");
+            row.classList.toggle("checked", cb.checked);
+            updatePickCount();
+          }, 0);
+        });
+
+        $("btn-pick-all").addEventListener("click", function () {
+          document.querySelectorAll("#pick-list .pick-row").forEach(function (row) {
+            row.classList.add("checked");
+            row.querySelector("input").checked = true;
+          });
+          updatePickCount();
+        });
+
+        $("btn-pick-none").addEventListener("click", function () {
+          document.querySelectorAll("#pick-list .pick-row").forEach(function (row) {
+            row.classList.remove("checked");
+            row.querySelector("input").checked = false;
+          });
+          updatePickCount();
+        });
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
