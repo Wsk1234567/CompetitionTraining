@@ -53,6 +53,9 @@ Collections used:
 - `questions/{id}` — question bank
 - `quizzes/{id}` — draft/scheduled/published quiz sets
 - `scores/{id}` — attempts and leaderboard data
+- `notes/{id}` — shared study notes (students upload, trainer titles + publishes)
+
+Storage folder `notes/{uid}/...` holds uploaded note files (see `storage.rules`). Deploy both `firestore.rules` (or the merged shared rules) and `storage.rules`.
 
 ## 5. Acceptance check
 

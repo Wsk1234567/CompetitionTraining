@@ -22,7 +22,7 @@
   let authResolved = false;
   let resolveAuth;
   const authReady = new Promise(function (resolve) { resolveAuth = resolve; });
-  const cache = { questions: [], quizzes: [], scores: [] };
+  const cache = { questions: [], quizzes: [], scores: [], notes: [] };
   let storeReadyPromise = null;
 
   function now() { return Date.now(); }
@@ -131,6 +131,7 @@
       cache.questions = [];
       cache.quizzes = [];
       cache.scores = [];
+      cache.notes = [];
     },
     updateProfile: async function (patch) {
       if (!session) return null;
@@ -171,16 +172,19 @@
       cache.questions = [];
       cache.quizzes = [];
       cache.scores = [];
+      cache.notes = [];
       return;
     }
     const results = await Promise.all([
       db.collection("questions").get(),
       db.collection("quizzes").get(),
-      db.collection("scores").get()
+      db.collection("scores").get(),
+      db.collection("notes").get()
     ]);
     cache.questions = collectionData(results[0]);
     cache.quizzes = collectionData(results[1]);
     cache.scores = collectionData(results[2]).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+    cache.notes = collectionData(results[3]);
 
     if (!cache.questions.length && session.role === "trainer" && (window.SEED_QUESTIONS || []).length) {
       const batch = db.batch();
@@ -335,6 +339,57 @@
     return Object.keys(found).sort().reverse();
   }
 
+  function getNotes(includeAll) {
+    const list = cache.notes.slice().sort(byCreatedDesc);
+    return includeAll ? list : list.filter(function (n) { return n.status === "published"; });
+  }
+  function getNote(id) { return cache.notes.find(function (n) { return n.id === id; }) || null; }
+  function saveNote(note) {
+    const rec = Object.assign({}, note);
+    if (!rec.id) {
+      rec.id = LocalStore.uid("note");
+      rec.createdAt = now();
+    }
+    rec.updatedAt = now();
+    replaceById(cache.notes, rec, true);
+    reportWrite(db.collection("notes").doc(rec.id).set(rec), "Save note");
+    return rec;
+  }
+  function deleteNote(id) {
+    removeById(cache.notes, id);
+    reportWrite(db.collection("notes").doc(id).delete(), "Delete note");
+    return true;
+  }
+  function setNoteStatus(id, status, title) {
+    const note = getNote(id);
+    if (!note) return null;
+    note.status = status;
+    if (title !== undefined && title !== null) note.title = String(title);
+    if (status === "published" && !note.publishedAt) note.publishedAt = now();
+    note.updatedAt = now();
+    reportWrite(db.collection("notes").doc(id).set(note, { merge: true }), "Update note");
+    return note;
+  }
+
+  async function uploadNoteFile(file) {
+    if (!file) throw new Error("No file");
+    if (typeof firebase === "undefined" || !firebase.storage) {
+      return LocalStore.uploadNoteFile(file);
+    }
+    const safeName = String(file.name || "note").replace(/[^\w.\-]+/g, "_");
+    const path = "notes/" + (session ? session.uid : "anon") + "/" + Date.now() + "-" + safeName;
+    const ref = firebase.storage().ref().child(path);
+    await ref.put(file, { contentType: file.type || undefined });
+    const url = await ref.getDownloadURL();
+    return {
+      fileUrl: url,
+      fileName: file.name,
+      fileSize: file.size,
+      fileType: file.type || "",
+      storagePath: path
+    };
+  }
+
   window.Store = Object.assign({}, LocalStore, {
     ready: ready,
     getQuestions: getQuestions,
@@ -350,6 +405,12 @@
     syncScheduled: syncScheduled,
     getPublishedQuiz: getPublishedQuiz,
     getQuizQuestions: getQuizQuestions,
+    getNotes: getNotes,
+    getNote: getNote,
+    saveNote: saveNote,
+    deleteNote: deleteNote,
+    setNoteStatus: setNoteStatus,
+    uploadNoteFile: uploadNoteFile,
     saveScore: saveScore,
     getScores: getScores,
     getLeaderboard: getLeaderboard,

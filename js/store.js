@@ -55,6 +55,7 @@
     if (!db.students) db.students = [];
     if (!db.scores) db.scores = [];
     if (!db.quizzes) db.quizzes = [];
+    if (!db.notes) db.notes = [];
     return db;
   }
 
@@ -306,6 +307,75 @@
     return getQuestions();
   }
 
+  /* ---------- Notes (shared study notes) ---------- */
+  // status: pending | published | hidden
+  function getNotes(includeAll) {
+    const list = ensure().notes.slice().sort(function (a, b) {
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+    return includeAll ? list : list.filter(function (n) { return n.status === "published"; });
+  }
+
+  function getNote(id) {
+    return ensure().notes.find(function (n) { return n.id === id; }) || null;
+  }
+
+  function saveNote(note) {
+    const db = ensure();
+    const rec = Object.assign({}, note);
+    if (!rec.id) {
+      rec.id = uid("note");
+      rec.createdAt = Date.now();
+    }
+    rec.updatedAt = Date.now();
+    const idx = db.notes.findIndex(function (x) { return x.id === rec.id; });
+    if (idx >= 0) db.notes[idx] = rec;
+    else db.notes.unshift(rec);
+    write(db);
+    return rec;
+  }
+
+  function deleteNote(id) {
+    const db = ensure();
+    db.notes = db.notes.filter(function (n) { return n.id !== id; });
+    write(db);
+    return true;
+  }
+
+  function setNoteStatus(id, status, title) {
+    const db = ensure();
+    const n = db.notes.find(function (x) { return x.id === id; });
+    if (!n) return null;
+    n.status = status;
+    if (title !== undefined && title !== null) n.title = String(title);
+    if (status === "published" && !n.publishedAt) n.publishedAt = Date.now();
+    n.updatedAt = Date.now();
+    write(db);
+    return n;
+  }
+
+  // Local demo only: small files kept as data URLs in localStorage
+  function uploadNoteFile(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file) return reject(new Error("No file"));
+      if (file.size > 1.2 * 1024 * 1024) {
+        reject(new Error("Local demo accepts files up to about 1 MB. Use Firebase mode for bigger files."));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () {
+        resolve({
+          fileUrl: String(reader.result || ""),
+          fileName: file.name,
+          fileSize: file.size,
+          fileType: file.type || ""
+        });
+      };
+      reader.onerror = function () { reject(new Error("Could not read file")); };
+      reader.readAsDataURL(file);
+    });
+  }
+
   window.Store = {
     weekKey: weekKey,
     weekLabel: weekLabel,
@@ -322,6 +392,12 @@
     syncScheduled: syncScheduled,
     getPublishedQuiz: getPublishedQuiz,
     getQuizQuestions: getQuizQuestions,
+    getNotes: getNotes,
+    getNote: getNote,
+    saveNote: saveNote,
+    deleteNote: deleteNote,
+    setNoteStatus: setNoteStatus,
+    uploadNoteFile: uploadNoteFile,
     getSession: getSession,
     setSession: setSession,
     loginStudent: loginStudent,

@@ -105,6 +105,20 @@
       </div>
 
       <div class="card card-pad">
+        <div class="flex-between">
+          <div>
+            <div class="eyebrow muted" style="margin-bottom:6px">Study notes</div>
+            <h2 class="section-title mt-0">Download shared notes</h2>
+            <p class="small muted" id="notes-blurb">Notes from the team — sorted by title after your trainer reviews them.</p>
+          </div>
+          <a class="btn btn-accent btn-sm" href="notes.html">Open notes</a>
+        </div>
+        <div class="stats" style="margin:12px 0 0">
+          <div class="stat"><b id="stat-notes">0</b><span>notes available</span></div>
+        </div>
+      </div>
+
+      <div class="card card-pad">
         <div class="flex-between mb-12">
           <h2 class="section-title mt-0">Team colours</h2>
           <span class="chip">Num 1–4</span>
@@ -210,6 +224,10 @@
         const active = Store.getQuestions().length;
         const qEl = document.getElementById("stat-questions");
         if (qEl) qEl.textContent = String(active);
+
+        const notes = Store.getNotes(false).length;
+        const nEl = document.getElementById("stat-notes");
+        if (nEl) nEl.textContent = String(notes);
       }
 
       function route() {
@@ -226,6 +244,8 @@
         const qs = Store.getQuestions().length;
         const sq = document.getElementById("stat-questions");
         if (sq) sq.textContent = String(qs);
+        const nEl = document.getElementById("stat-notes");
+        if (nEl) nEl.textContent = String(Store.getNotes(false).length);
 
         route();
 

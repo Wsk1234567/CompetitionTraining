@@ -91,6 +91,7 @@
       <div class="tabs" id="main-tabs">
         <button class="tab active" data-panel="quizzes">Quiz sets</button>
         <button class="tab" data-panel="questions">Question bank</button>
+        <button class="tab" data-panel="notes">Notes</button>
       </div>
 
       <!-- QUIZ SETS PANEL -->
@@ -151,6 +152,36 @@
           </div>
 
           <div class="q-list" id="q-list"></div>
+        </div>
+      </div>
+
+      <!-- NOTES PANEL -->
+      <div class="panel hidden" id="panel-notes">
+        <div class="card card-pad">
+          <div class="flex-between">
+            <div>
+              <div class="eyebrow muted" style="margin-bottom:6px">Shared notes</div>
+              <h2 class="section-title mt-0">
+                <span id="note-total">0</span> submissions ·
+                <span id="note-live">0</span> live
+              </h2>
+              <p class="small muted">
+                Students upload files. You set the <b>title</b>, then publish — only published notes show on the student download page.
+              </p>
+            </div>
+            <a class="btn btn-ghost" href="notes.html" target="_blank" rel="noopener">Open student view</a>
+          </div>
+
+          <div class="tabs mt-16" id="note-filter-tabs">
+            <button class="tab active" data-nfilter="all">All</button>
+            <button class="tab" data-nfilter="pending">Pending</button>
+            <button class="tab" data-nfilter="published">Published</button>
+            <button class="tab" data-nfilter="hidden">Hidden</button>
+          </div>
+
+          <div class="q-list" id="note-list-admin">
+            <div class="empty">No note submissions yet.</div>
+          </div>
         </div>
       </div>
     </section>
@@ -278,6 +309,25 @@
     </div>
   </div>
 
+  <!-- NOTE TITLE MODAL -->
+  <div class="modal-backdrop" id="note-modal">
+    <div class="modal" style="width:min(440px,100%)">
+      <h2>Edit note title</h2>
+      <p class="modal-sub">This is the title students will see on the download page.</p>
+      <form id="note-title-form">
+        <input type="hidden" id="note-id" />
+        <div class="field">
+          <label for="note-title">Title</label>
+          <input id="note-title" type="text" placeholder="e.g. DRABCD quick sheet" required />
+        </div>
+        <div class="btn-row mt-16">
+          <button class="btn btn-ghost" type="button" id="note-cancel">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save title</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -349,6 +399,7 @@
 
         renderQList(all);
         renderQuizList();
+        renderNoteList();
       }
 
       function renderQList(all) {
@@ -607,6 +658,115 @@
         }
       }
 
+      /* ---------- notes ---------- */
+      let noteFilter = "all";
+
+      function noteStatusChip(status) {
+        const s = status || "pending";
+        const label = s === "published" ? "Live" : s === "hidden" ? "Hidden" : "Pending";
+        const cls = s === "published" ? "status-published" : s === "hidden" ? "status-archived" : "status-scheduled";
+        return '<span class="status-chip ' + cls + '">' + label + '</span>';
+      }
+
+      function fmtSize(n) {
+        if (!n && n !== 0) return "";
+        if (n < 1024) return n + " B";
+        if (n < 1024 * 1024) return Math.round(n / 1024) + " KB";
+        return (n / (1024 * 1024)).toFixed(1) + " MB";
+      }
+
+      function renderNoteList() {
+        const all = Store.getNotes(true);
+        $("note-total").textContent = String(all.length);
+        $("note-live").textContent = String(all.filter(function (n) { return n.status === "published"; }).length);
+
+        let items = all;
+        if (noteFilter !== "all") {
+          items = all.filter(function (n) { return (n.status || "pending") === noteFilter; });
+        }
+
+        const box = $("note-list-admin");
+        if (!items.length) {
+          box.innerHTML = '<div class="empty">No notes here yet.</div>';
+          return;
+        }
+
+        box.innerHTML = items.map(function (n) {
+          const st = n.status || "pending";
+          return (
+            '<div class="q-item" data-id="' + n.id + '">' +
+              '<div class="q-item-top">' +
+                '<div class="grow">' +
+                  '<div class="q-item-title">' + escapeHtml(n.title || "Untitled note") + '</div>' +
+                  '<div class="small muted" style="margin-top:6px">' +
+                    escapeHtml(n.remark || "") +
+                  '</div>' +
+                  '<div class="q-item-meta" style="margin-top:8px">' +
+                    noteStatusChip(st) +
+                    '<span class="chip">' + escapeHtml(n.fileName || "file") + '</span>' +
+                    (n.fileSize ? '<span class="chip">' + fmtSize(n.fileSize) + '</span>' : '') +
+                    '<span class="chip">' + escapeHtml(n.uploaderName || "") + '</span>' +
+                    '<span class="chip">' + escapeHtml(n.uploaderTeam || "") + '</span>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="q-item-actions" style="flex-shrink:0;flex-wrap:wrap;justify-content:flex-end">' +
+                  (st === "published"
+                    ? '<button class="btn btn-ghost btn-sm" data-nact="hide">Hide</button>'
+                    : '<button class="btn btn-primary btn-sm" data-nact="publish">Publish</button>') +
+                  '<button class="btn btn-ghost btn-sm" data-nact="title">Edit title</button>' +
+                  (n.fileUrl ? '<a class="btn btn-ghost btn-sm" href="' + escapeHtml(n.fileUrl) + '" target="_blank" rel="noopener">Open</a>' : '') +
+                  '<button class="btn btn-danger btn-sm" data-nact="delete">Delete</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
+      }
+
+      function openNoteTitleModal(note) {
+        $("note-modal").classList.add("show");
+        $("note-id").value = note.id;
+        $("note-title").value = note.title || "";
+        $("note-title").focus();
+      }
+
+      function closeNoteTitleModal() {
+        $("note-modal").classList.remove("show");
+      }
+
+      function onNoteAction(e) {
+        const btn = e.target.closest("[data-nact]");
+        if (!btn) return;
+        const item = btn.closest(".q-item");
+        const id = item.getAttribute("data-id");
+        const act = btn.getAttribute("data-nact");
+        const n = Store.getNote(id);
+        if (!n) return;
+
+        if (act === "publish") {
+          if (!n.title || n.title === n.fileName) {
+            openNoteTitleModal(n);
+            UI.toast("Set a title first, then publish.");
+            return;
+          }
+          Store.setNoteStatus(id, "published");
+          UI.toast("Note is live for students");
+          renderNoteList();
+        } else if (act === "hide") {
+          Store.setNoteStatus(id, "hidden");
+          UI.toast("Note hidden");
+          renderNoteList();
+        } else if (act === "title") {
+          openNoteTitleModal(n);
+        } else if (act === "delete") {
+          if (confirm("Delete this note permanently?")) {
+            Store.deleteNote(id);
+            UI.toast("Note deleted");
+            renderNoteList();
+          }
+        }
+      }
+
       /* ---------- init ---------- */
       function init() {
         renderBrand();
@@ -673,6 +833,8 @@
           const panel = tab.getAttribute("data-panel");
           $("panel-quizzes").classList.toggle("hidden", panel !== "quizzes");
           $("panel-questions").classList.toggle("hidden", panel !== "questions");
+          $("panel-notes").classList.toggle("hidden", panel !== "notes");
+          if (panel === "notes") renderNoteList();
         });
 
         // question bank
@@ -720,6 +882,33 @@
 
         // quiz sets
         $("btn-new-quiz").addEventListener("click", function () { openQuizModal(null); });
+
+        // notes
+        $("note-filter-tabs").addEventListener("click", function (e) {
+          const tab = e.target.closest(".tab");
+          if (!tab) return;
+          Array.prototype.forEach.call($("note-filter-tabs").querySelectorAll(".tab"), function (t) {
+            t.classList.remove("active");
+          });
+          tab.classList.add("active");
+          noteFilter = tab.getAttribute("data-nfilter");
+          renderNoteList();
+        });
+        $("note-list-admin").addEventListener("click", onNoteAction);
+        $("note-cancel").addEventListener("click", closeNoteTitleModal);
+        $("note-modal").addEventListener("click", function (e) {
+          if (e.target === $("note-modal")) closeNoteTitleModal();
+        });
+        $("note-title-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          const id = $("note-id").value;
+          const title = $("note-title").value.trim();
+          if (!title) return;
+          Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title);
+          closeNoteTitleModal();
+          UI.toast("Title saved");
+          renderNoteList();
+        });
         $("quiz-cancel").addEventListener("click", closeQuizModal);
         $("quiz-form").addEventListener("submit", saveQuizFromForm);
         $("quiz-modal").addEventListener("click", function (e) {
