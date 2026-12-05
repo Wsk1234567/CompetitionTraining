@@ -80,11 +80,18 @@
 
     <!-- HOME (logged in) -->
     <section id="view-home" class="hidden">
+      <nav class="navbar" id="home-nav">
+        <a class="active" href="index.html">Home</a>
+        <a href="quiz.html">Quiz</a>
+        <a href="notes.html">Notes</a>
+        <a href="leaderboard.html">Leaderboard</a>
+      </nav>
+
       <div class="card card-pad-lg">
         <div class="flex-between">
           <div>
             <div class="eyebrow" id="home-week">This week</div>
-            <h1 class="display mt-0">Ready for<br />the <em>drill</em>?</h1>
+            <h1 class="display mt-0">Hi <em id="home-name">there</em>,<br />where to next?</h1>
           </div>
           <div class="avatar" id="home-avatar" style="width:56px;height:56px;font-size:18px">?</div>
         </div>
@@ -98,23 +105,25 @@
           <div class="stat"><b id="stat-rank">—</b><span>weekly rank</span></div>
         </div>
 
-        <div class="btn-row">
-          <a class="btn btn-primary" href="quiz.html" id="btn-start">Start this week’s quiz</a>
-          <a class="btn btn-ghost" href="leaderboard.html">Leaderboard</a>
-        </div>
-      </div>
-
-      <div class="card card-pad">
-        <div class="flex-between">
-          <div>
-            <div class="eyebrow muted" style="margin-bottom:6px">Study notes</div>
-            <h2 class="section-title mt-0">Download shared notes</h2>
-            <p class="small muted" id="notes-blurb">Notes from the team — sorted by title after your trainer reviews them.</p>
-          </div>
-          <a class="btn btn-accent btn-sm" href="notes.html">Open notes</a>
-        </div>
-        <div class="stats" style="margin:12px 0 0">
-          <div class="stat"><b id="stat-notes">0</b><span>notes available</span></div>
+        <div class="hub-grid">
+          <a class="hub-card primary" href="quiz.html" id="hub-quiz">
+            <div class="hub-icon">Q</div>
+            <div class="hub-title" id="hub-quiz-title">Weekly quiz</div>
+            <div class="hub-sub" id="hub-quiz-sub">Take this week’s drill</div>
+            <div class="hub-go">Start →</div>
+          </a>
+          <a class="hub-card" href="notes.html">
+            <div class="hub-icon">N</div>
+            <div class="hub-title">Study notes</div>
+            <div class="hub-sub" id="hub-notes-sub">Download shared notes</div>
+            <div class="hub-go">Open →</div>
+          </a>
+          <a class="hub-card" href="leaderboard.html">
+            <div class="hub-icon">★</div>
+            <div class="hub-title">Leaderboard</div>
+            <div class="hub-sub" id="hub-board-sub">See this week’s standings</div>
+            <div class="hub-go">View →</div>
+          </a>
         </div>
       </div>
 
@@ -200,34 +209,37 @@
         document.getElementById("home-week").textContent = "This week · " + Store.weekLabel(Store.weekKey());
 
         const published = Store.getPublishedQuiz();
-        const startBtn = document.getElementById("btn-start");
+        const quizTitle = document.getElementById("hub-quiz-title");
+        const quizSub = document.getElementById("hub-quiz-sub");
         if (published) {
-          startBtn.textContent = "Start " + (published.name || "this week’s quiz");
-          startBtn.href = "quiz.html";
+          quizTitle.textContent = published.name || "Weekly quiz";
+          quizSub.textContent = "This week’s drill is live · jump in and set your score";
         } else {
-          startBtn.textContent = "No quiz live yet";
-          startBtn.href = "quiz.html";
+          quizTitle.textContent = "Weekly quiz";
+          quizSub.textContent = "No quiz live yet — your trainer will publish one soon";
         }
-        document.getElementById("home-hello").innerHTML =
-          "Hi <strong></strong> — one pass this week is enough to set your score. You can retry to improve it.";
-        document.querySelector("#home-hello strong").textContent = sess.name;
+
+        const notesN = Store.getNotes(false).length;
+        document.getElementById("hub-notes-sub").textContent =
+          notesN ? notesN + " note" + (notesN === 1 ? "" : "s") + " available to download" : "No published notes yet";
+
+        const board = Store.getLeaderboard(Store.weekKey());
+        const rankIdx = board.findIndex(function (r) { return r.studentId === sess.uid; });
+        document.getElementById("hub-board-sub").textContent =
+          rankIdx >= 0 ? "You are #" + (rankIdx + 1) + " this week" : "See this week’s standings";
+
+        document.getElementById("home-name").textContent = (sess.name || "there").split(" ")[0];
+        document.getElementById("home-hello").textContent =
+          "One pass this week is enough to set your score — retry anytime to improve it.";
         document.getElementById("home-avatar").textContent = Auth.initials(sess.name);
 
         const stats = Store.getStudentStats(sess.uid);
         document.getElementById("stat-best").textContent = stats.attempts ? stats.best + "%" : "—";
         document.getElementById("stat-avg").textContent = stats.attempts ? stats.average + "%" : "—";
-
-        const board = Store.getLeaderboard(Store.weekKey());
-        const rankIdx = board.findIndex(function (r) { return r.studentId === sess.uid; });
         document.getElementById("stat-rank").textContent = rankIdx >= 0 ? "#" + (rankIdx + 1) : "—";
 
-        const active = Store.getQuestions().length;
         const qEl = document.getElementById("stat-questions");
-        if (qEl) qEl.textContent = String(active);
-
-        const notes = Store.getNotes(false).length;
-        const nEl = document.getElementById("stat-notes");
-        if (nEl) nEl.textContent = String(notes);
+        if (qEl) qEl.textContent = String(Store.getQuestions().length);
       }
 
       function route() {
@@ -244,8 +256,6 @@
         const qs = Store.getQuestions().length;
         const sq = document.getElementById("stat-questions");
         if (sq) sq.textContent = String(qs);
-        const nEl = document.getElementById("stat-notes");
-        if (nEl) nEl.textContent = String(Store.getNotes(false).length);
 
         route();
 
