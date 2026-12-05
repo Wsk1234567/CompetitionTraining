@@ -369,12 +369,14 @@
     removeById(cache.notes, id);
     return true;
   }
-  async function setNoteStatus(id, status, title, chapter) {
+  async function setNoteStatus(id, status, title, chapter, chapterOrder, itemOrder) {
     const note = getNote(id);
     if (!note) return null;
     note.status = status;
     if (title !== undefined && title !== null) note.title = String(title);
     if (chapter !== undefined && chapter !== null) note.chapter = String(chapter);
+    if (chapterOrder !== undefined && chapterOrder !== null) note.chapterOrder = Number(chapterOrder);
+    if (itemOrder !== undefined && itemOrder !== null) note.itemOrder = Number(itemOrder);
     if (status === "published" && !note.publishedAt) note.publishedAt = now();
     note.updatedAt = now();
     await db.collection("notes").doc(id).set(note, { merge: true });

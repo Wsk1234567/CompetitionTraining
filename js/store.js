@@ -350,13 +350,15 @@
     return true;
   }
 
-  function setNoteStatus(id, status, title, chapter) {
+  function setNoteStatus(id, status, title, chapter, chapterOrder, itemOrder) {
     const db = ensure();
     const n = db.notes.find(function (x) { return x.id === id; });
     if (!n) return null;
     n.status = status;
     if (title !== undefined && title !== null) n.title = String(title);
     if (chapter !== undefined && chapter !== null) n.chapter = String(chapter);
+    if (chapterOrder !== undefined && chapterOrder !== null) n.chapterOrder = Number(chapterOrder);
+    if (itemOrder !== undefined && itemOrder !== null) n.itemOrder = Number(itemOrder);
     if (status === "published" && !n.publishedAt) n.publishedAt = Date.now();
     n.updatedAt = Date.now();
     write(db);

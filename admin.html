@@ -323,6 +323,17 @@
           <label for="note-chapter">Chapter heading</label>
           <input id="note-chapter" type="text" maxlength="200" placeholder="e.g. Chapter 1: Primary survey" required />
         </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="note-chapter-order">Chapter order</label>
+            <input id="note-chapter-order" type="number" min="1" max="9999" step="1" value="1" required />
+          </div>
+          <div class="field">
+            <label for="note-item-order">File order</label>
+            <input id="note-item-order" type="number" min="1" max="9999" step="1" value="1" required />
+          </div>
+        </div>
+        <p class="hint" style="margin-top:-8px">Lower numbers appear first. Use the same chapter order for files under one heading.</p>
         <div class="field">
           <label for="note-title">Title</label>
           <input id="note-title" type="text" placeholder="e.g. DRABCD quick sheet" required />
@@ -692,8 +703,20 @@
         return (n / (1024 * 1024)).toFixed(1) + " MB";
       }
 
+      function noteOrder(value) {
+        const n = Number(value);
+        return Number.isFinite(n) && n > 0 ? n : 9999;
+      }
+
+      function compareNotes(a, b) {
+        return noteOrder(a.chapterOrder) - noteOrder(b.chapterOrder) ||
+          String(a.chapter || "").localeCompare(String(b.chapter || ""), undefined, { numeric: true, sensitivity: "base" }) ||
+          noteOrder(a.itemOrder) - noteOrder(b.itemOrder) ||
+          String(a.title || "").localeCompare(String(b.title || ""), undefined, { numeric: true, sensitivity: "base" });
+      }
+
       function renderNoteList() {
-        const all = Store.getNotes(true);
+        const all = Store.getNotes(true).sort(compareNotes);
         $("note-total").textContent = String(all.length);
         $("note-live").textContent = String(all.filter(function (n) { return n.status === "published"; }).length);
 
@@ -722,6 +745,8 @@
                     noteStatusChip(st) +
                     '<span class="chip navy">' + escapeHtml(n.chapter || "Other notes") + '</span>' +
                     '<span class="chip">' + escapeHtml(n.fileType || Store.detectNoteFileType(n.driveUrl, n.title)) + '</span>' +
+                    '<span class="chip">Chapter ' + escapeHtml(noteOrder(n.chapterOrder) === 9999 ? "—" : noteOrder(n.chapterOrder)) + '</span>' +
+                    '<span class="chip">File ' + escapeHtml(noteOrder(n.itemOrder) === 9999 ? "—" : noteOrder(n.itemOrder)) + '</span>' +
                     '<span class="chip">' + escapeHtml(n.uploaderName || "") + '</span>' +
                     '<span class="chip">' + escapeHtml(n.uploaderTeam || "") + '</span>' +
                   '</div>' +
@@ -730,7 +755,7 @@
                   (st === "published"
                     ? '<button class="btn btn-ghost btn-sm" data-nact="hide">Hide</button>'
                     : '<button class="btn btn-primary btn-sm" data-nact="publish">Publish</button>') +
-                  '<button class="btn btn-ghost btn-sm" data-nact="title">Edit title</button>' +
+                  '<button class="btn btn-ghost btn-sm" data-nact="title">Edit note</button>' +
                   (n.driveUrl ? '<a class="btn btn-ghost btn-sm" href="' + escapeHtml(n.driveUrl) + '" target="_blank" rel="noopener noreferrer">Open</a>' : '') +
                   '<button class="btn btn-danger btn-sm" data-nact="delete">Delete</button>' +
                 '</div>' +
@@ -745,16 +770,18 @@
         $("note-modal").classList.add("show");
         $("note-id").value = isNew ? "" : note.id;
         $("note-chapter").value = isNew ? "" : (note.chapter || "");
+        $("note-chapter-order").value = isNew ? "1" : String(noteOrder(note.chapterOrder) === 9999 ? 1 : noteOrder(note.chapterOrder));
+        $("note-item-order").value = isNew ? "1" : String(noteOrder(note.itemOrder) === 9999 ? 1 : noteOrder(note.itemOrder));
         $("note-title").value = isNew ? "" : (note.title || "");
         $("note-drive-url").value = isNew ? "" : (note.driveUrl || "");
         $("note-remark").value = isNew ? "" : (note.remark || "");
-        $("note-modal-heading").textContent = isNew ? "Add Drive note" : "Edit note title";
+        $("note-modal-heading").textContent = isNew ? "Add Drive note" : "Edit note";
         $("note-modal-sub").textContent = isNew
           ? "Paste a Google Drive Viewer link. The file stays in your Drive."
-          : "This is the title students will see on the notes page.";
+          : "Update the title and its position on the student notes page.";
         $("note-drive-field").classList.toggle("hidden", !isNew);
         $("note-remark-field").classList.toggle("hidden", !isNew);
-        $("note-save").textContent = isNew ? "Add note" : "Save title";
+        $("note-save").textContent = isNew ? "Add note" : "Save changes";
         updateDetectedNoteType();
         $("note-title").focus();
       }
@@ -954,6 +981,8 @@
           e.preventDefault();
           const id = $("note-id").value;
           const chapter = $("note-chapter").value.trim();
+          const chapterOrder = Math.max(1, Math.min(9999, Number($("note-chapter-order").value) || 1));
+          const itemOrder = Math.max(1, Math.min(9999, Number($("note-item-order").value) || 1));
           const title = $("note-title").value.trim();
           if (!chapter || !title) return;
           try {
@@ -966,19 +995,21 @@
               await Store.submitNoteLink({
                 title: title,
                 chapter: chapter,
+                chapterOrder: chapterOrder,
+                itemOrder: itemOrder,
                 remark: $("note-remark").value.trim(),
                 driveUrl: driveUrl,
                 fileType: Store.detectNoteFileType(driveUrl, title),
                 status: "pending"
               });
             } else {
-              await Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title, chapter);
+              await Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title, chapter, chapterOrder, itemOrder);
             }
             closeNoteTitleModal();
-            UI.toast(id ? "Title saved" : "Drive note added");
+            UI.toast(id ? "Note updated" : "Drive note added");
             renderNoteList();
           } catch (error) {
-            UI.toast("Could not save title");
+            UI.toast("Could not save note");
           }
         });
         $("quiz-cancel").addEventListener("click", closeQuizModal);
