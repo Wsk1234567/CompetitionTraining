@@ -34,7 +34,6 @@
       transition: border-color 0.15s ease, transform 0.15s ease;
     }
     .file-row:hover { border-color: var(--ink); transform: translateY(-1px); }
-    .file-row:focus-visible { outline: 3px solid rgba(217, 75, 61, 0.25); outline-offset: 2px; }
     .file-icon {
       width: 40px;
       height: 40px;
@@ -45,7 +44,19 @@
       color: var(--accent);
     }
     .file-icon svg, .download-icon svg { width: 21px; height: 21px; }
-    .file-name { font-size: 15px; font-weight: 600; line-height: 1.35; min-width: 0; }
+    .file-name {
+      min-width: 0;
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.35;
+      text-decoration: none;
+    }
+    .file-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .file-name:focus-visible, .download-icon:focus-visible {
+      outline: 3px solid rgba(217, 75, 61, 0.25);
+      outline-offset: 2px;
+    }
     .file-kind { font-size: 12px; font-weight: 700; color: var(--muted); }
     .download-icon {
       width: 38px;
@@ -55,7 +66,9 @@
       border-radius: 11px;
       background: var(--canvas);
       color: var(--ink);
+      text-decoration: none;
     }
+    .download-icon:hover { background: var(--ink); color: #fff; }
     @media (max-width: 560px) {
       .file-row { grid-template-columns: 40px minmax(0, 1fr) 38px; gap: 9px; }
       .file-kind { display: none; }
@@ -166,10 +179,15 @@
       function driveDownloadUrl(value) {
         const url = String(value || "");
         let match = url.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
-        if (match) return "https://drive.google.com/uc?export=download&id=" + match[1];
+        let fileId = match ? match[1] : "";
 
-        match = url.match(/^https:\/\/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
-        if (match) return "https://drive.google.com/uc?export=download&id=" + match[1];
+        if (!fileId) {
+          match = url.match(/^https:\/\/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
+          if (match) fileId = match[1];
+        }
+        if (fileId) {
+          return "https://drive.usercontent.google.com/download?id=" + encodeURIComponent(fileId) + "&export=download&confirm=t";
+        }
         return url;
       }
 
@@ -204,14 +222,14 @@
           return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
         }).map(function (chapter) {
           const rows = groups[chapter].map(function (n) {
-            const href = driveDownloadUrl(n.driveUrl);
+            const downloadHref = driveDownloadUrl(n.driveUrl);
             return (
-              '<a class="file-row" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Download ' + escapeHtml(n.title || "PDF note") + '">' +
+              '<div class="file-row">' +
                 '<span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2.75h8l4 4V21.25H6z"/><path d="M14 2.75v4h4M8.5 12h7M8.5 15.5h5"/></svg></span>' +
-                '<span class="file-name">' + escapeHtml(n.title || "Untitled note") + '</span>' +
+                '<a class="file-name" href="' + escapeHtml(n.driveUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(n.title || "Untitled note") + '</a>' +
                 '<span class="file-kind">PDF</span>' +
-                '<span class="download-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14"/></svg></span>' +
-              '</a>'
+                '<a class="download-icon" href="' + escapeHtml(downloadHref) + '" target="_blank" rel="noopener noreferrer" aria-label="Download ' + escapeHtml(n.title || "PDF note") + '" title="Download PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14"/></svg></a>' +
+              '</div>'
             );
           }).join("");
           return '<section class="chapter-group"><h2 class="chapter-title">' + escapeHtml(chapter) + '</h2><div class="chapter-files">' + rows + '</div></section>';
