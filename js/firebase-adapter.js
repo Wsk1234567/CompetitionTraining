@@ -175,11 +175,14 @@
       cache.notes = [];
       return;
     }
+    const notesQuery = session.role === "trainer"
+      ? db.collection("notes")
+      : db.collection("notes").where("status", "==", "published");
     const results = await Promise.all([
       db.collection("questions").get(),
       db.collection("quizzes").get(),
       db.collection("scores").get(),
-      db.collection("notes").get()
+      notesQuery.get()
     ]);
     cache.questions = collectionData(results[0]);
     cache.quizzes = collectionData(results[1]);
@@ -344,50 +347,90 @@
     return includeAll ? list : list.filter(function (n) { return n.status === "published"; });
   }
   function getNote(id) { return cache.notes.find(function (n) { return n.id === id; }) || null; }
-  function saveNote(note) {
+  async function saveNote(note) {
     const rec = Object.assign({}, note);
     if (!rec.id) {
       rec.id = LocalStore.uid("note");
       rec.createdAt = now();
     }
     rec.updatedAt = now();
+    await db.collection("notes").doc(rec.id).set(rec);
     replaceById(cache.notes, rec, true);
-    reportWrite(db.collection("notes").doc(rec.id).set(rec), "Save note");
     return rec;
   }
-  function deleteNote(id) {
+  async function deleteNote(id) {
+    const note = getNote(id);
+    if (!note) return false;
+    const docRef = db.collection("notes").doc(id);
+    note.status = "hidden";
+    note.updatedAt = now();
+    await docRef.update({ status: "hidden", updatedAt: note.updatedAt });
+    if (note.storagePath && typeof firebase !== "undefined" && firebase.storage) {
+      try {
+        await firebase.storage().ref().child(note.storagePath).delete();
+      } catch (error) {
+        if (!error || error.code !== "storage/object-not-found") throw error;
+      }
+    }
+    await docRef.delete();
     removeById(cache.notes, id);
-    reportWrite(db.collection("notes").doc(id).delete(), "Delete note");
     return true;
   }
-  function setNoteStatus(id, status, title) {
+  async function setNoteStatus(id, status, title) {
     const note = getNote(id);
     if (!note) return null;
     note.status = status;
     if (title !== undefined && title !== null) note.title = String(title);
     if (status === "published" && !note.publishedAt) note.publishedAt = now();
     note.updatedAt = now();
-    reportWrite(db.collection("notes").doc(id).set(note, { merge: true }), "Update note");
+    await db.collection("notes").doc(id).set(note, { merge: true });
     return note;
   }
 
-  async function uploadNoteFile(file) {
+  async function submitNote(file, note) {
     if (!file) throw new Error("No file");
     if (typeof firebase === "undefined" || !firebase.storage) {
-      return LocalStore.uploadNoteFile(file);
+      return LocalStore.submitNote(file, note);
     }
+    if (!session) throw new Error("Sign in before uploading.");
+    if (file.size > 20 * 1024 * 1024) throw new Error("Files must be smaller than 20 MB.");
+
+    const id = LocalStore.uid("note");
     const safeName = String(file.name || "note").replace(/[^\w.\-]+/g, "_");
-    const path = "notes/" + (session ? session.uid : "anon") + "/" + Date.now() + "-" + safeName;
-    const ref = firebase.storage().ref().child(path);
-    await ref.put(file, { contentType: file.type || undefined });
-    const url = await ref.getDownloadURL();
-    return {
-      fileUrl: url,
+    const path = "notes/" + session.uid + "/" + id + "/" + safeName;
+    const stamp = now();
+    const rec = Object.assign({}, note, {
+      id: id,
+      title: String(note.title || file.name.replace(/\.[^.]+$/, "")),
+      remark: String(note.remark || ""),
       fileName: file.name,
       fileSize: file.size,
       fileType: file.type || "",
-      storagePath: path
-    };
+      fileUrl: "",
+      storagePath: path,
+      uploaderUid: session.uid,
+      uploaderName: session.name,
+      uploaderTeam: session.className || "",
+      status: "pending",
+      createdAt: stamp,
+      updatedAt: stamp
+    });
+    const docRef = db.collection("notes").doc(id);
+    const storageRef = firebase.storage().ref().child(path);
+
+    await docRef.set(rec);
+    try {
+      await storageRef.put(file, { contentType: file.type || "application/octet-stream" });
+      rec.fileUrl = await storageRef.getDownloadURL();
+      rec.updatedAt = now();
+      await docRef.update({ fileUrl: rec.fileUrl, updatedAt: rec.updatedAt });
+      replaceById(cache.notes, rec, true);
+      return rec;
+    } catch (error) {
+      try { await storageRef.delete(); } catch (cleanupError) { /* object may not exist */ }
+      try { await docRef.delete(); } catch (cleanupError) { /* keep original error */ }
+      throw error;
+    }
   }
 
   window.Store = Object.assign({}, LocalStore, {
@@ -410,7 +453,7 @@
     saveNote: saveNote,
     deleteNote: deleteNote,
     setNoteStatus: setNoteStatus,
-    uploadNoteFile: uploadNoteFile,
+    submitNote: submitNote,
     saveScore: saveScore,
     getScores: getScores,
     getLeaderboard: getLeaderboard,

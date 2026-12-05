@@ -257,20 +257,14 @@
           btn.disabled = true;
           btn.textContent = "Uploading…";
 
-          Store.uploadNoteFile(pickedFile).then(function (up) {
-            const rec = Store.saveNote({
+          Store.submitNote(pickedFile, {
               title: pickedFile.name.replace(/\.[^.]+$/, ""),
               remark: $("remark").value.trim(),
-              fileName: up.fileName,
-              fileUrl: up.fileUrl,
-              fileSize: up.fileSize,
-              fileType: up.fileType,
-              storagePath: up.storagePath || "",
               uploaderUid: sess.uid,
               uploaderName: sess.name,
               uploaderTeam: sess.className || "",
               status: "pending"
-            });
+            }).then(function (rec) {
             btn.disabled = false;
             btn.textContent = "Upload note";
             pickedFile = null;

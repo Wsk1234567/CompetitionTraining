@@ -55,7 +55,16 @@ Collections used:
 - `scores/{id}` — attempts and leaderboard data
 - `notes/{id}` — shared study notes (students upload, trainer titles + publishes)
 
-Storage folder `notes/{uid}/...` holds uploaded note files (see `storage.rules`). Deploy both `firestore.rules` (or the merged shared rules) and `storage.rules`.
+Storage folder `notes/{uid}/{noteId}/{fileName}` holds uploaded note files. The Firestore document is created as `pending` before upload so Storage Rules can verify its owner and status.
+
+After the default Storage bucket exists, deploy `storage.rules` from the Quiz app folder:
+
+```powershell
+cd "C:\Users\wskan\XiaomiMiMoProjects\Competitors Training Online\output\quiz-app"
+npx firebase-tools deploy --only storage --project tccd-942b9
+```
+
+Do not deploy this folder's standalone `firestore.rules` over the shared project; Firestore must continue to use the merged rules described in section 3.
 
 ## 5. Acceptance check
 

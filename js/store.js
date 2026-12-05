@@ -376,6 +376,15 @@
     });
   }
 
+  function submitNote(file, note) {
+    return uploadNoteFile(file).then(function (uploaded) {
+      return saveNote(Object.assign({}, note, uploaded, {
+        storagePath: uploaded.storagePath || "",
+        status: "pending"
+      }));
+    });
+  }
+
   window.Store = {
     weekKey: weekKey,
     weekLabel: weekLabel,
@@ -398,6 +407,7 @@
     deleteNote: deleteNote,
     setNoteStatus: setNoteStatus,
     uploadNoteFile: uploadNoteFile,
+    submitNote: submitNote,
     getSession: getSession,
     setSession: setSession,
     loginStudent: loginStudent,

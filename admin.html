@@ -331,6 +331,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
   <script src="js/firebase-config.js"></script>
   <script src="js/data.js"></script>
   <script src="js/store.js"></script>
@@ -734,7 +735,7 @@
         $("note-modal").classList.remove("show");
       }
 
-      function onNoteAction(e) {
+      async function onNoteAction(e) {
         const btn = e.target.closest("[data-nact]");
         if (!btn) return;
         const item = btn.closest(".q-item");
@@ -749,20 +750,34 @@
             UI.toast("Set a title first, then publish.");
             return;
           }
-          Store.setNoteStatus(id, "published");
-          UI.toast("Note is live for students");
-          renderNoteList();
+          try {
+            await Store.setNoteStatus(id, "published");
+            UI.toast("Note is live for students");
+            renderNoteList();
+          } catch (error) {
+            UI.toast("Could not publish note");
+          }
         } else if (act === "hide") {
-          Store.setNoteStatus(id, "hidden");
-          UI.toast("Note hidden");
-          renderNoteList();
+          try {
+            await Store.setNoteStatus(id, "hidden");
+            UI.toast("Note hidden");
+            renderNoteList();
+          } catch (error) {
+            UI.toast("Could not hide note");
+          }
         } else if (act === "title") {
           openNoteTitleModal(n);
         } else if (act === "delete") {
           if (confirm("Delete this note permanently?")) {
-            Store.deleteNote(id);
-            UI.toast("Note deleted");
-            renderNoteList();
+            btn.disabled = true;
+            try {
+              await Store.deleteNote(id);
+              UI.toast("Note and file deleted");
+              renderNoteList();
+            } catch (error) {
+              btn.disabled = false;
+              UI.toast("Delete failed; the note was hidden for safety");
+            }
           }
         }
       }
@@ -899,15 +914,19 @@
         $("note-modal").addEventListener("click", function (e) {
           if (e.target === $("note-modal")) closeNoteTitleModal();
         });
-        $("note-title-form").addEventListener("submit", function (e) {
+        $("note-title-form").addEventListener("submit", async function (e) {
           e.preventDefault();
           const id = $("note-id").value;
           const title = $("note-title").value.trim();
           if (!title) return;
-          Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title);
-          closeNoteTitleModal();
-          UI.toast("Title saved");
-          renderNoteList();
+          try {
+            await Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title);
+            closeNoteTitleModal();
+            UI.toast("Title saved");
+            renderNoteList();
+          } catch (error) {
+            UI.toast("Could not save title");
+          }
         });
         $("quiz-cancel").addEventListener("click", closeQuizModal);
         $("quiz-form").addEventListener("submit", saveQuizFromForm);
