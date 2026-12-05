@@ -53,16 +53,9 @@ Collections used:
 - `questions/{id}` — question bank
 - `quizzes/{id}` — draft/scheduled/published quiz sets
 - `scores/{id}` — attempts and leaderboard data
-- `notes/{id}` — shared study notes (students upload, trainer titles + publishes)
+- `notes/{id}` — Google Drive note links created and published by trainers
 
-Storage folder `notes/{uid}/{noteId}/{fileName}` holds uploaded note files. The Firestore document is created as `pending` before upload so Storage Rules can verify its owner and status.
-
-After the default Storage bucket exists, deploy `storage.rules` from the Quiz app folder:
-
-```powershell
-cd "C:\Users\wskan\XiaomiMiMoProjects\Competitors Training Online\output\quiz-app"
-npx firebase-tools deploy --only storage --project tccd-942b9
-```
+Study-note files stay in the trainer's Google Drive. Only allowlisted trainers can create, edit, publish, hide, or delete links; students can only read published notes. The app stores only a validated `drive.google.com` or `docs.google.com` sharing link, so Firebase Storage and the Blaze plan are not required. Set each Drive item to Viewer access for the intended audience before adding it in Admin.
 
 Do not deploy this folder's standalone `firestore.rules` over the shared project; Firestore must continue to use the merged rules described in section 3.
 

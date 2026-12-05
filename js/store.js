@@ -376,13 +376,8 @@
     });
   }
 
-  function submitNote(file, note) {
-    return uploadNoteFile(file).then(function (uploaded) {
-      return saveNote(Object.assign({}, note, uploaded, {
-        storagePath: uploaded.storagePath || "",
-        status: "pending"
-      }));
-    });
+  function submitNoteLink(note) {
+    return Promise.resolve(saveNote(Object.assign({}, note, { status: "pending" })));
   }
 
   window.Store = {
@@ -407,7 +402,7 @@
     deleteNote: deleteNote,
     setNoteStatus: setNoteStatus,
     uploadNoteFile: uploadNoteFile,
-    submitNote: submitNote,
+    submitNoteLink: submitNoteLink,
     getSession: getSession,
     setSession: setSession,
     loginStudent: loginStudent,

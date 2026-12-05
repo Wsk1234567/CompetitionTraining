@@ -166,10 +166,13 @@
                 <span id="note-live">0</span> live
               </h2>
               <p class="small muted">
-                Students upload files. You set the <b>title</b>, then publish — only published notes show on the student download page.
+                Add a Google Drive Viewer link, then publish it to the student notes page.
               </p>
             </div>
-            <a class="btn btn-ghost" href="notes.html" target="_blank" rel="noopener">Open student view</a>
+            <div class="btn-row" style="flex:0 0 auto">
+              <button class="btn btn-primary" id="btn-new-note" type="button">Add Drive note</button>
+              <a class="btn btn-ghost" href="notes.html" target="_blank" rel="noopener">Student view</a>
+            </div>
           </div>
 
           <div class="tabs mt-16" id="note-filter-tabs">
@@ -309,20 +312,29 @@
     </div>
   </div>
 
-  <!-- NOTE TITLE MODAL -->
+  <!-- NOTE MODAL -->
   <div class="modal-backdrop" id="note-modal">
     <div class="modal" style="width:min(440px,100%)">
-      <h2>Edit note title</h2>
-      <p class="modal-sub">This is the title students will see on the download page.</p>
+      <h2 id="note-modal-heading">Add Drive note</h2>
+      <p class="modal-sub" id="note-modal-sub">Paste a Google Drive Viewer link. The file stays in your Drive.</p>
       <form id="note-title-form">
         <input type="hidden" id="note-id" />
         <div class="field">
           <label for="note-title">Title</label>
           <input id="note-title" type="text" placeholder="e.g. DRABCD quick sheet" required />
         </div>
+        <div class="field" id="note-drive-field">
+          <label for="note-drive-url">Google Drive sharing link</label>
+          <input id="note-drive-url" type="url" placeholder="https://drive.google.com/..." />
+          <p class="hint">Share → General access → Anyone with the link → Viewer.</p>
+        </div>
+        <div class="field" id="note-remark-field">
+          <label for="note-remark">Description</label>
+          <textarea id="note-remark" maxlength="2000" placeholder="Optional description for students"></textarea>
+        </div>
         <div class="btn-row mt-16">
           <button class="btn btn-ghost" type="button" id="note-cancel">Cancel</button>
-          <button class="btn btn-primary" type="submit">Save title</button>
+          <button class="btn btn-primary" type="submit" id="note-save">Add note</button>
         </div>
       </form>
     </div>
@@ -331,7 +343,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
   <script src="js/firebase-config.js"></script>
   <script src="js/data.js"></script>
   <script src="js/store.js"></script>
@@ -704,8 +715,7 @@
                   '</div>' +
                   '<div class="q-item-meta" style="margin-top:8px">' +
                     noteStatusChip(st) +
-                    '<span class="chip">' + escapeHtml(n.fileName || "file") + '</span>' +
-                    (n.fileSize ? '<span class="chip">' + fmtSize(n.fileSize) + '</span>' : '') +
+                    '<span class="chip">Google Drive</span>' +
                     '<span class="chip">' + escapeHtml(n.uploaderName || "") + '</span>' +
                     '<span class="chip">' + escapeHtml(n.uploaderTeam || "") + '</span>' +
                   '</div>' +
@@ -715,7 +725,7 @@
                     ? '<button class="btn btn-ghost btn-sm" data-nact="hide">Hide</button>'
                     : '<button class="btn btn-primary btn-sm" data-nact="publish">Publish</button>') +
                   '<button class="btn btn-ghost btn-sm" data-nact="title">Edit title</button>' +
-                  (n.fileUrl ? '<a class="btn btn-ghost btn-sm" href="' + escapeHtml(n.fileUrl) + '" target="_blank" rel="noopener">Open</a>' : '') +
+                  (n.driveUrl ? '<a class="btn btn-ghost btn-sm" href="' + escapeHtml(n.driveUrl) + '" target="_blank" rel="noopener noreferrer">Open</a>' : '') +
                   '<button class="btn btn-danger btn-sm" data-nact="delete">Delete</button>' +
                 '</div>' +
               '</div>' +
@@ -725,9 +735,19 @@
       }
 
       function openNoteTitleModal(note) {
+        const isNew = !note;
         $("note-modal").classList.add("show");
-        $("note-id").value = note.id;
-        $("note-title").value = note.title || "";
+        $("note-id").value = isNew ? "" : note.id;
+        $("note-title").value = isNew ? "" : (note.title || "");
+        $("note-drive-url").value = isNew ? "" : (note.driveUrl || "");
+        $("note-remark").value = isNew ? "" : (note.remark || "");
+        $("note-modal-heading").textContent = isNew ? "Add Drive note" : "Edit note title";
+        $("note-modal-sub").textContent = isNew
+          ? "Paste a Google Drive Viewer link. The file stays in your Drive."
+          : "This is the title students will see on the notes page.";
+        $("note-drive-field").classList.toggle("hidden", !isNew);
+        $("note-remark-field").classList.toggle("hidden", !isNew);
+        $("note-save").textContent = isNew ? "Add note" : "Save title";
         $("note-title").focus();
       }
 
@@ -745,7 +765,7 @@
         if (!n) return;
 
         if (act === "publish") {
-          if (!n.title || n.title === n.fileName) {
+          if (!n.title) {
             openNoteTitleModal(n);
             UI.toast("Set a title first, then publish.");
             return;
@@ -772,7 +792,7 @@
             btn.disabled = true;
             try {
               await Store.deleteNote(id);
-              UI.toast("Note and file deleted");
+              UI.toast("Note deleted");
               renderNoteList();
             } catch (error) {
               btn.disabled = false;
@@ -910,6 +930,7 @@
           renderNoteList();
         });
         $("note-list-admin").addEventListener("click", onNoteAction);
+        $("btn-new-note").addEventListener("click", function () { openNoteTitleModal(null); });
         $("note-cancel").addEventListener("click", closeNoteTitleModal);
         $("note-modal").addEventListener("click", function (e) {
           if (e.target === $("note-modal")) closeNoteTitleModal();
@@ -920,9 +941,23 @@
           const title = $("note-title").value.trim();
           if (!title) return;
           try {
-            await Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title);
+            if (!id) {
+              const driveUrl = $("note-drive-url").value.trim();
+              if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(driveUrl)) {
+                UI.toast("Enter a valid Google Drive sharing link");
+                return;
+              }
+              await Store.submitNoteLink({
+                title: title,
+                remark: $("note-remark").value.trim(),
+                driveUrl: driveUrl,
+                status: "pending"
+              });
+            } else {
+              await Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title);
+            }
             closeNoteTitleModal();
-            UI.toast("Title saved");
+            UI.toast(id ? "Title saved" : "Drive note added");
             renderNoteList();
           } catch (error) {
             UI.toast("Could not save title");

@@ -60,19 +60,15 @@
         <div class="eyebrow">Shared notes</div>
         <h1 class="display" style="font-size:clamp(28px,4vw,36px)">Notes from the <em>team</em>.</h1>
         <p class="lead">
-          Download what others have shared — or upload your own notes for the team.
-          The trainer organises everything by title before it goes live.
+          Open the study materials published by your trainer.
+          Files stay in Google Drive and open in a new tab.
         </p>
-        <div class="btn-row mt-20">
-          <button class="btn btn-primary" id="btn-goto-submit" type="button">Submit a note</button>
-          <button class="btn btn-ghost" id="btn-goto-list" type="button">Browse downloads</button>
-        </div>
       </div>
 
       <!-- LIST -->
       <div class="card card-pad mt-16" id="panel-list">
         <div class="flex-between mb-12">
-          <h2 class="section-title mt-0">Downloads</h2>
+        <h2 class="section-title mt-0">Published notes</h2>
           <span class="chip" id="list-count">0 notes</span>
         </div>
         <div class="field">
@@ -83,41 +79,13 @@
         </div>
       </div>
 
-      <!-- SUBMIT -->
-      <div class="card card-pad mt-16 hidden" id="panel-submit">
-        <h2 class="section-title mt-0">Submit a note</h2>
-        <p class="small muted mb-16">
-          Upload your file and give it a short description.
-          The trainer will set the final title before publishing it to everyone.
-        </p>
-        <form id="submit-form">
-          <div class="field" id="f-file">
-            <label>File</label>
-            <label class="drop" id="drop" for="file">
-              <span id="drop-text">Click to choose a file · PDF, image, doc, slides</span>
-              <input id="file" type="file" style="display:none" />
-            </label>
-          </div>
-          <div class="field" id="f-note">
-            <label for="remark">Your note / description</label>
-            <textarea id="remark" placeholder="What is this about? (helps the trainer title it)"></textarea>
-          </div>
-          <div class="btn-row">
-            <button class="btn btn-ghost" type="button" id="btn-cancel-submit">Back</button>
-            <button class="btn btn-primary" type="submit" id="btn-submit">Upload note</button>
-          </div>
-        </form>
-        <p class="small muted mt-12" id="upload-hint"></p>
-      </div>
-
-      <p class="foot">Notes are reviewed by your trainer before they appear here for everyone.</p>
+      <p class="foot">Only trainer-published notes appear here.</p>
     </section>
   </div>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
   <script src="js/firebase-config.js"></script>
   <script src="js/data.js"></script>
   <script src="js/store.js"></script>
@@ -127,7 +95,6 @@
     (function () {
       const $ = function (id) { return document.getElementById(id); };
       let sess = null;
-      let pickedFile = null;
 
       function renderBrand() {
         const el = $("brand-actions");
@@ -192,13 +159,12 @@
                 '<div class="note-title">' + escapeHtml(n.title || "Untitled note") + '</div>' +
                 (n.remark ? '<div class="note-sub">' + escapeHtml(n.remark) + '</div>' : '') +
                 '<div class="note-meta">' +
-                  '<span class="chip">' + escapeHtml(n.fileName || "Note") + '</span>' +
-                  (n.fileSize ? '<span class="chip">' + fmtSize(n.fileSize) + '</span>' : '') +
+                  '<span class="chip">Google Drive</span>' +
                   '<span class="chip">' + escapeHtml(n.uploaderName || "") + '</span>' +
                   '<span class="chip">' + fmtDate(n.publishedAt || n.createdAt) + '</span>' +
                 '</div>' +
               '</div>' +
-              '<a class="btn btn-primary btn-sm" href="' + escapeHtml(n.fileUrl) + '" download="' + escapeHtml(n.fileName || "note") + '" target="_blank" rel="noopener">Download</a>' +
+              '<a class="btn btn-primary btn-sm" href="' + escapeHtml(n.driveUrl) + '" target="_blank" rel="noopener noreferrer">Open note</a>' +
             '</div>'
           );
         }).join("");
@@ -206,81 +172,14 @@
 
       function showList() {
         $("panel-list").classList.remove("hidden");
-        $("panel-submit").classList.add("hidden");
         renderList();
-      }
-
-      function showSubmit() {
-        if (!sess) {
-          UI.toast("Sign in first to submit notes.");
-          location.href = "index.html";
-          return;
-        }
-        $("panel-list").classList.add("hidden");
-        $("panel-submit").classList.remove("hidden");
       }
 
       function init() {
         sess = Auth.current();
         renderBrand();
 
-        if (window.FirebaseMode && FirebaseMode.enabled) {
-          $("upload-hint").textContent = "Files are stored in Firebase Storage. Max size is limited by your Storage rules.";
-        } else {
-          $("upload-hint").textContent = "Local demo mode: small files only (about 1 MB). Connect Firebase for full uploads.";
-        }
-
-        $("btn-goto-submit").addEventListener("click", showSubmit);
-        $("btn-goto-list").addEventListener("click", showList);
-        $("btn-cancel-submit").addEventListener("click", showList);
         $("search").addEventListener("input", renderList);
-
-        $("file").addEventListener("change", function () {
-          const f = this.files && this.files[0];
-          pickedFile = f || null;
-          if (f) {
-            $("drop").classList.add("has-file");
-            $("drop-text").textContent = f.name + " · " + fmtSize(f.size);
-          } else {
-            $("drop").classList.remove("has-file");
-            $("drop-text").textContent = "Click to choose a file · PDF, image, doc, slides";
-          }
-        });
-
-        $("submit-form").addEventListener("submit", function (e) {
-          e.preventDefault();
-          if (!pickedFile) {
-            UI.toast("Choose a file first.");
-            return;
-          }
-          const btn = $("btn-submit");
-          btn.disabled = true;
-          btn.textContent = "Uploading…";
-
-          Store.submitNote(pickedFile, {
-              title: pickedFile.name.replace(/\.[^.]+$/, ""),
-              remark: $("remark").value.trim(),
-              uploaderUid: sess.uid,
-              uploaderName: sess.name,
-              uploaderTeam: sess.className || "",
-              status: "pending"
-            }).then(function (rec) {
-            btn.disabled = false;
-            btn.textContent = "Upload note";
-            pickedFile = null;
-            $("file").value = "";
-            $("remark").value = "";
-            $("drop").classList.remove("has-file");
-            $("drop-text").textContent = "Click to choose a file · PDF, image, doc, slides";
-            UI.toast("Sent! Waiting for trainer to publish.");
-            showList();
-            return rec;
-          }).catch(function (err) {
-            btn.disabled = false;
-            btn.textContent = "Upload note";
-            UI.toast(err && err.message ? err.message : "Upload failed");
-          });
-        });
 
         showList();
 

@@ -365,13 +365,6 @@
     note.status = "hidden";
     note.updatedAt = now();
     await docRef.update({ status: "hidden", updatedAt: note.updatedAt });
-    if (note.storagePath && typeof firebase !== "undefined" && firebase.storage) {
-      try {
-        await firebase.storage().ref().child(note.storagePath).delete();
-      } catch (error) {
-        if (!error || error.code !== "storage/object-not-found") throw error;
-      }
-    }
     await docRef.delete();
     removeById(cache.notes, id);
     return true;
@@ -387,27 +380,19 @@
     return note;
   }
 
-  async function submitNote(file, note) {
-    if (!file) throw new Error("No file");
-    if (typeof firebase === "undefined" || !firebase.storage) {
-      return LocalStore.submitNote(file, note);
+  async function submitNoteLink(note) {
+    if (!session) throw new Error("Sign in before adding a note.");
+    const driveUrl = String(note.driveUrl || "").trim();
+    if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(driveUrl)) {
+      throw new Error("Enter a valid Google Drive sharing link.");
     }
-    if (!session) throw new Error("Sign in before uploading.");
-    if (file.size > 20 * 1024 * 1024) throw new Error("Files must be smaller than 20 MB.");
-
     const id = LocalStore.uid("note");
-    const safeName = String(file.name || "note").replace(/[^\w.\-]+/g, "_");
-    const path = "notes/" + session.uid + "/" + id + "/" + safeName;
     const stamp = now();
     const rec = Object.assign({}, note, {
       id: id,
-      title: String(note.title || file.name.replace(/\.[^.]+$/, "")),
+      title: String(note.title || "Untitled note"),
       remark: String(note.remark || ""),
-      fileName: file.name,
-      fileSize: file.size,
-      fileType: file.type || "",
-      fileUrl: "",
-      storagePath: path,
+      driveUrl: driveUrl,
       uploaderUid: session.uid,
       uploaderName: session.name,
       uploaderTeam: session.className || "",
@@ -416,21 +401,9 @@
       updatedAt: stamp
     });
     const docRef = db.collection("notes").doc(id);
-    const storageRef = firebase.storage().ref().child(path);
-
     await docRef.set(rec);
-    try {
-      await storageRef.put(file, { contentType: file.type || "application/octet-stream" });
-      rec.fileUrl = await storageRef.getDownloadURL();
-      rec.updatedAt = now();
-      await docRef.update({ fileUrl: rec.fileUrl, updatedAt: rec.updatedAt });
-      replaceById(cache.notes, rec, true);
-      return rec;
-    } catch (error) {
-      try { await storageRef.delete(); } catch (cleanupError) { /* object may not exist */ }
-      try { await docRef.delete(); } catch (cleanupError) { /* keep original error */ }
-      throw error;
-    }
+    replaceById(cache.notes, rec, true);
+    return rec;
   }
 
   window.Store = Object.assign({}, LocalStore, {
@@ -453,7 +426,7 @@
     saveNote: saveNote,
     deleteNote: deleteNote,
     setNoteStatus: setNoteStatus,
-    submitNote: submitNote,
+    submitNoteLink: submitNoteLink,
     saveScore: saveScore,
     getScores: getScores,
     getLeaderboard: getLeaderboard,
