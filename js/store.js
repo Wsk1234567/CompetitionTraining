@@ -309,6 +309,14 @@
 
   /* ---------- Notes (shared study notes) ---------- */
   // status: pending | published | hidden
+  function detectNoteFileType(driveUrl, title) {
+    const url = String(driveUrl || "");
+    const name = String(title || "");
+    if (/^https:\/\/docs\.google\.com\/presentation\/d\//i.test(url)) return "PPT";
+    if (/\.(ppt|pptx)(?:\s|$|[?#])/i.test(name + " " + url)) return "PPT";
+    return "PDF";
+  }
+
   function getNotes(includeAll) {
     const list = ensure().notes.slice().sort(function (a, b) {
       return (b.createdAt || 0) - (a.createdAt || 0);
@@ -378,7 +386,11 @@
   }
 
   function submitNoteLink(note) {
-    return Promise.resolve(saveNote(Object.assign({}, note, { status: "pending" })));
+    const rec = Object.assign({}, note, {
+      fileType: detectNoteFileType(note && note.driveUrl, note && note.title),
+      status: "pending"
+    });
+    return Promise.resolve(saveNote(rec));
   }
 
   window.Store = {
@@ -402,6 +414,7 @@
     saveNote: saveNote,
     deleteNote: deleteNote,
     setNoteStatus: setNoteStatus,
+    detectNoteFileType: detectNoteFileType,
     uploadNoteFile: uploadNoteFile,
     submitNoteLink: submitNoteLink,
     getSession: getSession,

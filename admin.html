@@ -331,6 +331,7 @@
           <label for="note-drive-url">Google Drive sharing link</label>
           <input id="note-drive-url" type="url" placeholder="https://drive.google.com/..." />
           <p class="hint">Share → General access → Anyone with the link → Viewer.</p>
+          <p class="hint"><span class="chip navy" id="note-type-detected">Detected: PDF</span></p>
         </div>
         <div class="field" id="note-remark-field">
           <label for="note-remark">Description</label>
@@ -720,7 +721,7 @@
                   '<div class="q-item-meta" style="margin-top:8px">' +
                     noteStatusChip(st) +
                     '<span class="chip navy">' + escapeHtml(n.chapter || "Other notes") + '</span>' +
-                    '<span class="chip">Google Drive</span>' +
+                    '<span class="chip">' + escapeHtml(n.fileType || Store.detectNoteFileType(n.driveUrl, n.title)) + '</span>' +
                     '<span class="chip">' + escapeHtml(n.uploaderName || "") + '</span>' +
                     '<span class="chip">' + escapeHtml(n.uploaderTeam || "") + '</span>' +
                   '</div>' +
@@ -754,7 +755,13 @@
         $("note-drive-field").classList.toggle("hidden", !isNew);
         $("note-remark-field").classList.toggle("hidden", !isNew);
         $("note-save").textContent = isNew ? "Add note" : "Save title";
+        updateDetectedNoteType();
         $("note-title").focus();
+      }
+
+      function updateDetectedNoteType() {
+        const type = Store.detectNoteFileType($("note-drive-url").value, $("note-title").value);
+        $("note-type-detected").textContent = "Detected: " + type;
       }
 
       function closeNoteTitleModal() {
@@ -937,6 +944,8 @@
         });
         $("note-list-admin").addEventListener("click", onNoteAction);
         $("btn-new-note").addEventListener("click", function () { openNoteTitleModal(null); });
+        $("note-drive-url").addEventListener("input", updateDetectedNoteType);
+        $("note-title").addEventListener("input", updateDetectedNoteType);
         $("note-cancel").addEventListener("click", closeNoteTitleModal);
         $("note-modal").addEventListener("click", function (e) {
           if (e.target === $("note-modal")) closeNoteTitleModal();
@@ -959,6 +968,7 @@
                 chapter: chapter,
                 remark: $("note-remark").value.trim(),
                 driveUrl: driveUrl,
+                fileType: Store.detectNoteFileType(driveUrl, title),
                 status: "pending"
               });
             } else {

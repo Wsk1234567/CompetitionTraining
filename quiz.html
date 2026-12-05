@@ -8,6 +8,40 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/app.css" />
+  <style>
+    .quiz-directory-head { margin-bottom: 18px; }
+    .quiz-directory-head .display { margin-bottom: 8px; }
+    .quiz-directory { display: grid; gap: 10px; }
+    .quiz-directory-row {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+      padding: 14px;
+      border: 1px solid var(--line-strong);
+      border-radius: 18px;
+      background: var(--surface);
+    }
+    .quiz-directory-row.available { border-color: rgba(15, 42, 68, 0.42); }
+    .quiz-directory-icon {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      background: var(--canvas);
+      color: var(--muted);
+    }
+    .quiz-directory-row.available .quiz-directory-icon { background: var(--navy); color: #fff; }
+    .quiz-directory-icon svg { width: 21px; height: 21px; }
+    .quiz-directory-name { font-family: var(--font-display); font-size: 19px; font-weight: 600; line-height: 1.25; }
+    .quiz-directory-meta { margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .quiz-state { min-width: 98px; justify-content: center; }
+    @media (max-width: 560px) {
+      .quiz-directory-row { grid-template-columns: 42px minmax(0, 1fr); }
+      .quiz-directory-row .quiz-state { grid-column: 1 / -1; width: 100%; }
+    }
+  </style>
 </head>
 <body>
   <div class="shell">
@@ -29,8 +63,19 @@
       <a href="leaderboard.html">Leaderboard</a>
     </nav>
 
+    <!-- QUIZ DIRECTORY -->
+    <section id="view-catalog">
+      <div class="card card-pad-lg">
+        <div class="quiz-directory-head">
+          <h1 class="display mt-0">Quiz directory</h1>
+          <p class="lead">Choose the available paper. Locked papers open when your trainer publishes them.</p>
+        </div>
+        <div class="quiz-directory" id="quiz-directory"></div>
+      </div>
+    </section>
+
     <!-- QUIZ -->
-    <section id="view-quiz">
+    <section id="view-quiz" class="hidden">
       <div class="progress"><i id="progress-fill"></i></div>
 
       <div class="quiz-head">
@@ -116,11 +161,13 @@
       }
 
       const DIM_MAP = { primary: 1, roles: 2, loop: 3, gate: 4 };
-      const startedAt = Date.now();
+      let startedAt = 0;
 
-      // Shuffle but keep answer mapping; limit to 10 for weekly drill length
       const published = Store.getPublishedQuiz();
-      const all = Store.getQuizQuestions(published);
+      const requestedQuizId = new URLSearchParams(location.search).get("id");
+      const activeQuiz = published && requestedQuizId === published.id ? published : null;
+      const all = activeQuiz ? Store.getQuizQuestions(activeQuiz) : [];
+      // Shuffle but keep answer mapping; limit to 10 for weekly drill length
       const QUESTIONS = shuffle(all.slice()).slice(0, 10).map(function (q) {
         const idx = q.options.map(function (_, i) { return i; });
         shuffle(idx);
@@ -147,6 +194,46 @@
       }
 
       const $ = function (id) { return document.getElementById(id); };
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderCatalog() {
+        const quizzes = Store.getQuizzes()
+          .filter(function (quiz) { return quiz.status !== "archived"; })
+          .sort(function (a, b) {
+            const byDate = (a.createdAt || 0) - (b.createdAt || 0);
+            return byDate || String(a.name || "").localeCompare(String(b.name || ""), undefined, { numeric: true });
+          });
+        const box = $("quiz-directory");
+        if (!quizzes.length) {
+          box.innerHTML = '<div class="empty">No quiz papers yet. Your trainer will add the first one soon.</div>';
+          return;
+        }
+        box.innerHTML = quizzes.map(function (quiz) {
+          const available = published && quiz.id === published.id;
+          const icon = available
+            ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 12.5l2.6 2.6L16.8 9"/><circle cx="12" cy="12" r="8.5"/></svg>'
+            : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></svg>';
+          const questions = (quiz.questionIds || []).length;
+          const action = available
+            ? '<a class="btn btn-primary btn-sm quiz-state" href="quiz.html?id=' + encodeURIComponent(quiz.id) + '">Available</a>'
+            : '<button class="btn btn-ghost btn-sm quiz-state" type="button" disabled>Locked</button>';
+          return (
+            '<div class="quiz-directory-row' + (available ? " available" : "") + '">' +
+              '<div class="quiz-directory-icon" aria-hidden="true">' + icon + '</div>' +
+              '<div><div class="quiz-directory-name">' + escapeHtml(quiz.name || "Untitled quiz") + '</div>' +
+              '<div class="quiz-directory-meta">' + questions + ' question' + (questions === 1 ? "" : "s") + '</div></div>' +
+              action +
+            '</div>'
+          );
+        }).join("");
+      }
 
       function renderBrand() {
         $("brand-actions").innerHTML =
@@ -258,6 +345,8 @@
           studentId: sess.uid,
           name: sess.name,
           className: sess.className,
+          quizId: activeQuiz.id,
+          quizName: activeQuiz.name || "Weekly quiz",
           week: week,
           score: pct,
           total: total,
@@ -323,9 +412,20 @@
       }
 
       renderBrand();
-      if (published) {
-        $("brand-sub").textContent = published.name || "This week's quiz";
+      if (!activeQuiz) {
+        $("view-catalog").classList.remove("hidden");
+        $("view-quiz").classList.add("hidden");
+        $("brand-sub").textContent = "Choose an available paper";
+        renderCatalog();
+        if (requestedQuizId) UI.toast("That quiz is locked.");
+        return;
       }
+
+      $("view-catalog").classList.add("hidden");
+      $("view-quiz").classList.remove("hidden");
+      startedAt = Date.now();
+      $("brand-sub").textContent = activeQuiz.name || "This week's quiz";
+      $("btn-retry").href = "quiz.html?id=" + encodeURIComponent(activeQuiz.id);
       if (!QUESTIONS.length) {
         $("q-stem").textContent = "No quiz is live right now.";
         $("q-context").textContent = "Your trainer will publish this week’s quiz soon. Check back later.";

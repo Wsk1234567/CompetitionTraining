@@ -176,9 +176,13 @@
           .replace(/"/g, "&quot;");
       }
 
-      function driveDownloadUrl(value) {
+      function driveDownloadUrl(value, fileType) {
         const url = String(value || "");
-        let match = url.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+        let match = url.match(/^https:\/\/docs\.google\.com\/presentation\/d\/([a-zA-Z0-9_-]+)/i);
+        if (match) {
+          return "https://docs.google.com/presentation/d/" + match[1] + "/export/pptx";
+        }
+        match = url.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
         let fileId = match ? match[1] : "";
 
         if (!fileId) {
@@ -222,13 +226,14 @@
           return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
         }).map(function (chapter) {
           const rows = groups[chapter].map(function (n) {
-            const downloadHref = driveDownloadUrl(n.driveUrl);
+            const fileType = n.fileType || Store.detectNoteFileType(n.driveUrl, n.title);
+            const downloadHref = driveDownloadUrl(n.driveUrl, fileType);
             return (
               '<div class="file-row">' +
                 '<span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2.75h8l4 4V21.25H6z"/><path d="M14 2.75v4h4M8.5 12h7M8.5 15.5h5"/></svg></span>' +
                 '<a class="file-name" href="' + escapeHtml(n.driveUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(n.title || "Untitled note") + '</a>' +
-                '<span class="file-kind">PDF</span>' +
-                '<a class="download-icon" href="' + escapeHtml(downloadHref) + '" target="_blank" rel="noopener noreferrer" aria-label="Download ' + escapeHtml(n.title || "PDF note") + '" title="Download PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14"/></svg></a>' +
+                '<span class="file-kind">' + escapeHtml(fileType) + '</span>' +
+                '<a class="download-icon" href="' + escapeHtml(downloadHref) + '" target="_blank" rel="noopener noreferrer" aria-label="Download ' + escapeHtml(n.title || "study note") + '" title="Download ' + escapeHtml(fileType) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14"/></svg></a>' +
               '</div>'
             );
           }).join("");

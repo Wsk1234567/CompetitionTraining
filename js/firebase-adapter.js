@@ -394,6 +394,7 @@
       title: String(note.title || "Untitled note"),
       remark: String(note.remark || ""),
       driveUrl: driveUrl,
+      fileType: LocalStore.detectNoteFileType(driveUrl, note.title),
       uploaderUid: session.uid,
       uploaderName: session.name,
       uploaderTeam: session.className || "",
