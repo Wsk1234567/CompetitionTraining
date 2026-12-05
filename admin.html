@@ -162,7 +162,7 @@
             <div>
               <div class="eyebrow muted" style="margin-bottom:6px">Shared notes</div>
               <h2 class="section-title mt-0">
-                <span id="note-total">0</span> submissions ·
+                <span id="note-total">0</span> notes ·
                 <span id="note-live">0</span> live
               </h2>
               <p class="small muted">
@@ -319,6 +319,10 @@
       <p class="modal-sub" id="note-modal-sub">Paste a Google Drive Viewer link. The file stays in your Drive.</p>
       <form id="note-title-form">
         <input type="hidden" id="note-id" />
+        <div class="field">
+          <label for="note-chapter">Chapter heading</label>
+          <input id="note-chapter" type="text" maxlength="200" placeholder="e.g. Chapter 1: Primary survey" required />
+        </div>
         <div class="field">
           <label for="note-title">Title</label>
           <input id="note-title" type="text" placeholder="e.g. DRABCD quick sheet" required />
@@ -715,6 +719,7 @@
                   '</div>' +
                   '<div class="q-item-meta" style="margin-top:8px">' +
                     noteStatusChip(st) +
+                    '<span class="chip navy">' + escapeHtml(n.chapter || "Other notes") + '</span>' +
                     '<span class="chip">Google Drive</span>' +
                     '<span class="chip">' + escapeHtml(n.uploaderName || "") + '</span>' +
                     '<span class="chip">' + escapeHtml(n.uploaderTeam || "") + '</span>' +
@@ -738,6 +743,7 @@
         const isNew = !note;
         $("note-modal").classList.add("show");
         $("note-id").value = isNew ? "" : note.id;
+        $("note-chapter").value = isNew ? "" : (note.chapter || "");
         $("note-title").value = isNew ? "" : (note.title || "");
         $("note-drive-url").value = isNew ? "" : (note.driveUrl || "");
         $("note-remark").value = isNew ? "" : (note.remark || "");
@@ -938,8 +944,9 @@
         $("note-title-form").addEventListener("submit", async function (e) {
           e.preventDefault();
           const id = $("note-id").value;
+          const chapter = $("note-chapter").value.trim();
           const title = $("note-title").value.trim();
-          if (!title) return;
+          if (!chapter || !title) return;
           try {
             if (!id) {
               const driveUrl = $("note-drive-url").value.trim();
@@ -949,12 +956,13 @@
               }
               await Store.submitNoteLink({
                 title: title,
+                chapter: chapter,
                 remark: $("note-remark").value.trim(),
                 driveUrl: driveUrl,
                 status: "pending"
               });
             } else {
-              await Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title);
+              await Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title, chapter);
             }
             closeNoteTitleModal();
             UI.toast(id ? "Title saved" : "Drive note added");

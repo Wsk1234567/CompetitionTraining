@@ -9,69 +9,57 @@
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/app.css" />
   <style>
-    .note-grid {
+    .chapter-group + .chapter-group { margin-top: 34px; }
+    .chapter-title {
+      font-family: var(--font-display);
+      font-size: clamp(22px, 3vw, 28px);
+      font-weight: 600;
+      line-height: 1.2;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 2px solid var(--ink);
+    }
+    .chapter-files { display: grid; gap: 10px; }
+    .file-row {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-    }
-    .note-card {
-      border: 1px solid var(--line);
-      border-radius: 16px;
+      grid-template-columns: 44px minmax(0, 1fr) auto 42px;
+      align-items: center;
+      gap: 12px;
+      min-height: 66px;
+      padding: 10px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 18px;
       background: var(--surface);
-      overflow: hidden;
-      min-width: 0;
-      box-shadow: 0 10px 28px rgba(15, 42, 68, 0.07);
+      box-shadow: 0 5px 16px rgba(15, 42, 68, 0.05);
+      transition: border-color 0.15s ease, transform 0.15s ease;
     }
-    .pdf-preview {
-      position: relative;
-      aspect-ratio: 4 / 5;
-      background: #E8EDF3;
-      border-bottom: 1px solid var(--line);
-      overflow: hidden;
-    }
-    .pdf-preview::before {
-      content: "PDF";
-      position: absolute;
-      z-index: 1;
-      top: 12px;
-      left: 12px;
-      padding: 5px 8px;
-      border-radius: 7px;
-      background: var(--accent);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      pointer-events: none;
-    }
-    .pdf-preview iframe {
-      width: 100%;
-      height: 100%;
-      border: 0;
-      background: #fff;
-    }
-    .pdf-fallback {
-      height: 100%;
+    .file-row:hover { border-color: var(--ink); transform: translateY(-1px); }
+    .file-row:focus-visible { outline: 3px solid rgba(217, 75, 61, 0.25); outline-offset: 2px; }
+    .file-icon {
+      width: 40px;
+      height: 40px;
       display: grid;
       place-items: center;
-      color: var(--muted);
-      font-size: 13px;
-      padding: 24px;
-      text-align: center;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
     }
-    .note-card-body { padding: 18px; }
-    .note-title {
-      font-family: var(--font-display);
-      font-size: 20px;
-      font-weight: 600;
-      line-height: 1.25;
+    .file-icon svg, .download-icon svg { width: 21px; height: 21px; }
+    .file-name { font-size: 15px; font-weight: 600; line-height: 1.35; min-width: 0; }
+    .file-kind { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .download-icon {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      background: var(--canvas);
+      color: var(--ink);
     }
-    .note-sub { font-size: 13px; color: var(--ink-soft); margin-top: 7px; line-height: 1.55; }
-    .note-meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
-    .note-card .btn { width: 100%; }
-    @media (max-width: 680px) {
-      .note-grid { grid-template-columns: 1fr; }
-      .pdf-preview { aspect-ratio: 4 / 4.4; }
+    @media (max-width: 560px) {
+      .file-row { grid-template-columns: 40px minmax(0, 1fr) 38px; gap: 9px; }
+      .file-kind { display: none; }
+      .chapter-group + .chapter-group { margin-top: 28px; }
     }
   </style>
 </head>
@@ -168,20 +156,14 @@
           .replace(/"/g, "&quot;");
       }
 
-      function drivePreviewUrl(value) {
+      function driveDownloadUrl(value) {
         const url = String(value || "");
         let match = url.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
-        if (match) return "https://drive.google.com/file/d/" + match[1] + "/preview";
+        if (match) return "https://drive.google.com/uc?export=download&id=" + match[1];
 
         match = url.match(/^https:\/\/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
-        if (match) return "https://drive.google.com/file/d/" + match[1] + "/preview";
-
-        match = url.match(/^https:\/\/docs\.google\.com\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/i);
-        if (match) {
-          const mode = match[1] === "presentation" ? "embed" : "preview";
-          return "https://docs.google.com/" + match[1] + "/d/" + match[2] + "/" + mode;
-        }
-        return "";
+        if (match) return "https://drive.google.com/uc?export=download&id=" + match[1];
+        return url;
       }
 
       function renderList() {
@@ -190,6 +172,7 @@
         if (q) {
           items = items.filter(function (n) {
             return String(n.title || "").toLowerCase().indexOf(q) >= 0 ||
+              String(n.chapter || "").toLowerCase().indexOf(q) >= 0 ||
               String(n.remark || "").toLowerCase().indexOf(q) >= 0;
           });
         }
@@ -202,27 +185,29 @@
           return;
         }
 
-        box.className = "note-grid";
-        box.innerHTML = items.map(function (n) {
-          const previewUrl = drivePreviewUrl(n.driveUrl);
-          return (
-            '<article class="note-card">' +
-              '<div class="pdf-preview">' +
-                (previewUrl
-                  ? '<iframe src="' + escapeHtml(previewUrl) + '" title="Preview of ' + escapeHtml(n.title || "note") + '" loading="lazy" allowfullscreen></iframe>'
-                  : '<div class="pdf-fallback">Preview unavailable. Open the file in Google Drive.</div>') +
-              '</div>' +
-              '<div class="note-card-body">' +
-                '<div class="note-title">' + escapeHtml(n.title || "Untitled note") + '</div>' +
-                (n.remark ? '<div class="note-sub">' + escapeHtml(n.remark) + '</div>' : '') +
-                '<div class="note-meta">' +
-                  '<span class="chip navy">PDF note</span>' +
-                  '<span class="chip">' + fmtDate(n.publishedAt || n.createdAt) + '</span>' +
-                '</div>' +
-                '<a class="btn btn-primary btn-sm" href="' + escapeHtml(n.driveUrl) + '" target="_blank" rel="noopener noreferrer">Open full PDF</a>' +
-              '</div>' +
-            '</article>'
-          );
+        const groups = {};
+        items.forEach(function (n) {
+          const chapter = String(n.chapter || "Other notes").trim() || "Other notes";
+          if (!groups[chapter]) groups[chapter] = [];
+          groups[chapter].push(n);
+        });
+
+        box.className = "";
+        box.innerHTML = Object.keys(groups).sort(function (a, b) {
+          return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+        }).map(function (chapter) {
+          const rows = groups[chapter].map(function (n) {
+            const href = driveDownloadUrl(n.driveUrl);
+            return (
+              '<a class="file-row" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer" aria-label="Download ' + escapeHtml(n.title || "PDF note") + '">' +
+                '<span class="file-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2.75h8l4 4V21.25H6z"/><path d="M14 2.75v4h4M8.5 12h7M8.5 15.5h5"/></svg></span>' +
+                '<span class="file-name">' + escapeHtml(n.title || "Untitled note") + '</span>' +
+                '<span class="file-kind">PDF</span>' +
+                '<span class="download-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14"/></svg></span>' +
+              '</a>'
+            );
+          }).join("");
+          return '<section class="chapter-group"><h2 class="chapter-title">' + escapeHtml(chapter) + '</h2><div class="chapter-files">' + rows + '</div></section>';
         }).join("");
       }
 

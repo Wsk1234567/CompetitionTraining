@@ -342,12 +342,13 @@
     return true;
   }
 
-  function setNoteStatus(id, status, title) {
+  function setNoteStatus(id, status, title, chapter) {
     const db = ensure();
     const n = db.notes.find(function (x) { return x.id === id; });
     if (!n) return null;
     n.status = status;
     if (title !== undefined && title !== null) n.title = String(title);
+    if (chapter !== undefined && chapter !== null) n.chapter = String(chapter);
     if (status === "published" && !n.publishedAt) n.publishedAt = Date.now();
     n.updatedAt = Date.now();
     write(db);
