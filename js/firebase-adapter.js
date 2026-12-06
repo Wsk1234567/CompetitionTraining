@@ -14,6 +14,7 @@
 
   const auth = firebase.auth();
   const db = firebase.firestore();
+  const quizUsers = db.collection("quizUsers");
   const provider = new firebase.auth.GoogleAuthProvider();
   const trainerEmails = (window.QUIZ_TRAINER_EMAILS || []).map(function (email) {
     return String(email).trim().toLowerCase();
@@ -49,9 +50,19 @@
       return null;
     }
 
-    const ref = db.collection("users").doc(firebaseUser.uid);
+    const ref = quizUsers.doc(firebaseUser.uid);
     const snap = await ref.get();
-    const existing = snap.exists ? snap.data() : null;
+    let existing = snap.exists ? snap.data() : null;
+    if (!existing) {
+      // One-time, read-only migration from the legacy shared users collection.
+      // Never write quiz profile fields back there because other TCCD systems use it.
+      try {
+        const legacySnap = await db.collection("users").doc(firebaseUser.uid).get();
+        if (legacySnap.exists) existing = legacySnap.data();
+      } catch (error) {
+        console.warn("Legacy user profile was not readable; creating a fresh quiz profile.", error);
+      }
+    }
     const next = cleanUserDoc(existing, firebaseUser);
 
     if (!snap.exists) {
@@ -139,7 +150,7 @@
       if (Object.prototype.hasOwnProperty.call(patch, "className")) allowed.className = String(patch.className || "");
       if (Object.prototype.hasOwnProperty.call(patch, "name")) allowed.name = String(patch.name || "");
       if (Object.prototype.hasOwnProperty.call(patch, "picture")) allowed.picture = String(patch.picture || "");
-      await db.collection("users").doc(session.uid).set(allowed, { merge: true });
+      await quizUsers.doc(session.uid).set(allowed, { merge: true });
       session = Object.assign({}, session, allowed, { isNew: false });
       return session;
     }
