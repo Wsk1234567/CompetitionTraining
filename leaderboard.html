@@ -84,7 +84,7 @@
   <script src="js/firebase-adapter.js"></script>
   <script>
     (async function () {
-      await Promise.all([Auth.ready(), Store.ready()]);
+      await Promise.all([Auth.ready(), Store.ready({ scores: "week" })]);
       const sess = Auth.current();
       const $ = function (id) { return document.getElementById(id); };
 
@@ -177,7 +177,13 @@
         }).join("");
         sel.value = weeks[0];
         sel.addEventListener("change", function () {
-          renderBoard(sel.value);
+          const week = sel.value;
+          $("board-list").innerHTML = '<div class="empty">Loading…</div>';
+          Store.loadWeek(week).then(function () {
+            if (sel.value === week) renderBoard(week);
+          }).catch(function () {
+            UI.toast("Could not load that week. Check your connection.");
+          });
         });
         renderBoard(sel.value);
       }

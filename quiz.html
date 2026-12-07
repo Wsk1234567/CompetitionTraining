@@ -153,7 +153,8 @@
   <script src="js/firebase-adapter.js"></script>
   <script>
     (async function () {
-      await Promise.all([Auth.ready(), Store.ready()]);
+      const requestedQuizId = new URLSearchParams(location.search).get("id");
+      await Promise.all([Auth.ready(), Store.ready({ quizzes: true, questions: requestedQuizId ? "quiz" : false })]);
       const sess = Auth.current();
       if (!sess || sess.role !== "student") {
         location.href = "index.html";
@@ -164,7 +165,6 @@
       let startedAt = 0;
 
       const published = Store.getPublishedQuiz();
-      const requestedQuizId = new URLSearchParams(location.search).get("id");
       const activeQuiz = published && requestedQuizId === published.id ? published : null;
       const all = activeQuiz ? Store.getQuizQuestions(activeQuiz) : [];
       // Shuffle but keep answer mapping; limit to 10 for weekly drill length

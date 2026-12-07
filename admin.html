@@ -397,7 +397,7 @@
   <script src="js/firebase-adapter.js"></script>
   <script>
     (async function () {
-      await Promise.all([Auth.ready(), Store.ready()]);
+      await Promise.all([Auth.ready(), Store.ready({ questions: "all", quizzes: true, notes: true, scores: "week" })]);
       const $ = function (id) { return document.getElementById(id); };
       let sess = Auth.current();
       let filter = "all";

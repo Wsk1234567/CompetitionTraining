@@ -8,12 +8,25 @@
 
   if (!window.QUIZ_FIREBASE_ENABLED) {
     if (!LocalStore.ready) LocalStore.ready = function () { return Promise.resolve(); };
+    if (!LocalStore.loadWeek) LocalStore.loadWeek = function () { return Promise.resolve(); };
     window.FirebaseMode = { enabled: false, label: "Local demo" };
     return;
   }
 
   const auth = firebase.auth();
   const db = firebase.firestore();
+  // Keep a local IndexedDB copy so offline use works and unsent writes (e.g. a
+  // score saved just before the tab closes) are retried on the next visit.
+  // Must run before any other Firestore call. Unsupported browsers fall back silently.
+  if (window.QUIZ_FIRESTORE_PERSISTENCE !== false) {
+    try {
+      db.enablePersistence({ synchronizeTabs: true }).catch(function (error) {
+        console.warn("Firestore offline cache unavailable:", error && error.code);
+      });
+    } catch (error) {
+      console.warn("Firestore offline cache unavailable:", error);
+    }
+  }
   const quizUsers = db.collection("quizUsers");
   const provider = new firebase.auth.GoogleAuthProvider();
   const trainerEmails = (window.QUIZ_TRAINER_EMAILS || []).map(function (email) {
@@ -24,7 +37,10 @@
   let resolveAuth;
   const authReady = new Promise(function (resolve) { resolveAuth = resolve; });
   const cache = { questions: [], quizzes: [], scores: [], notes: [] };
-  let storeReadyPromise = null;
+  // Each page asks only for the data it needs (see ready(scope) below).
+  // Loaded parts are memoised per page view so repeated ready() calls are free.
+  let partPromises = {};
+  let lastScope = null;
 
   function now() { return Date.now(); }
 
@@ -112,8 +128,8 @@
       try {
         const credential = await auth.signInWithPopup(provider);
         const next = await loadSession(credential.user);
-        storeReadyPromise = null;
-        await ready();
+        resetStore();
+        await ready(lastScope);
         return { ok: true, user: next, isNew: !!next.isNew };
       } catch (error) {
         return { ok: false, error: authError(error) };
@@ -128,8 +144,8 @@
           session = null;
           return { ok: false, error: "This account is not on the trainer allowlist." };
         }
-        storeReadyPromise = null;
-        await ready();
+        resetStore();
+        await ready(lastScope);
         return { ok: true, user: next };
       } catch (error) {
         return { ok: false, error: authError(error) };
@@ -138,11 +154,7 @@
     signOut: async function () {
       await auth.signOut();
       session = null;
-      storeReadyPromise = null;
-      cache.questions = [];
-      cache.quizzes = [];
-      cache.scores = [];
-      cache.notes = [];
+      resetStore();
     },
     updateProfile: async function (patch) {
       if (!session) return null;
@@ -177,48 +189,126 @@
     return snapshot.docs.map(function (doc) { return Object.assign({ id: doc.id }, doc.data()); });
   }
 
-  async function loadStore() {
-    await authReady;
-    if (!session) {
-      cache.questions = [];
-      cache.quizzes = [];
-      cache.scores = [];
-      cache.notes = [];
-      return;
-    }
-    const notesQuery = session.role === "trainer"
+  function resetStore() {
+    partPromises = {};
+    cache.questions = [];
+    cache.quizzes = [];
+    cache.scores = [];
+    cache.notes = [];
+  }
+  function mergeById(list, records) {
+    records.forEach(function (rec) { replaceById(list, rec, false); });
+  }
+  function sortScores() {
+    cache.scores.sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+  }
+
+  /* Loaders: each one reads a single, narrow slice of Firestore. */
+  async function loadQuizzes() {
+    cache.quizzes = collectionData(await db.collection("quizzes").get());
+  }
+  async function loadNotes() {
+    const query = session.role === "trainer"
       ? db.collection("notes")
       : db.collection("notes").where("status", "==", "published");
-    const results = await Promise.all([
-      db.collection("questions").get(),
-      db.collection("quizzes").get(),
-      db.collection("scores").get(),
-      notesQuery.get()
-    ]);
-    cache.questions = collectionData(results[0]);
-    cache.quizzes = collectionData(results[1]);
-    cache.scores = collectionData(results[2]).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
-    cache.notes = collectionData(results[3]);
-
+    cache.notes = collectionData(await query.get());
+  }
+  async function loadAllQuestions() {
+    mergeById(cache.questions, collectionData(await db.collection("questions").get()));
     if (!cache.questions.length && session.role === "trainer" && (window.SEED_QUESTIONS || []).length) {
       const batch = db.batch();
       cache.questions = window.SEED_QUESTIONS.map(function (question) {
         const rec = Object.assign({}, question);
-        const ref = db.collection("questions").doc(rec.id);
-        batch.set(ref, rec);
+        batch.set(db.collection("questions").doc(rec.id), rec);
         return rec;
       });
       await batch.commit();
     }
   }
+  // Only the questions of the live quiz. Firestore "in" accepts up to 30 ids per query.
+  async function loadLiveQuizQuestions() {
+    await part("quizzes", loadQuizzes);
+    const live = getPublishedQuiz();
+    const ids = live && live.questionIds ? live.questionIds.filter(Boolean) : [];
+    if (!live) return;
+    if (!ids.length) return part("questions:all", loadAllQuestions);
+    const docId = firebase.firestore.FieldPath.documentId();
+    const chunks = [];
+    for (let i = 0; i < ids.length; i += 30) chunks.push(ids.slice(i, i + 30));
+    const snaps = await Promise.all(chunks.map(function (chunk) {
+      return db.collection("questions").where(docId, "in", chunk).get();
+    }));
+    snaps.forEach(function (snap) { mergeById(cache.questions, collectionData(snap)); });
+    // Safety net: if some questionIds don't match a document ID (older data),
+    // fall back to the full bank so students never get a short quiz.
+    const missing = ids.some(function (id) { return !getQuestion(id); });
+    if (missing) {
+      console.warn("Some quiz questionIds were not found by document ID; loading full question bank.");
+      await part("questions:all", loadAllQuestions);
+    }
+  }
+  async function loadWeekScores(week) {
+    const snap = await db.collection("scores").where("week", "==", week).get();
+    mergeById(cache.scores, collectionData(snap));
+    sortScores();
+  }
+  async function loadMyScores() {
+    const snap = await db.collection("scores").where("studentId", "==", session.uid).get();
+    mergeById(cache.scores, collectionData(snap));
+    sortScores();
+  }
+  async function loadAllScores() {
+    mergeById(cache.scores, collectionData(await db.collection("scores").get()));
+    sortScores();
+  }
 
-  function ready() {
-    if (!storeReadyPromise) storeReadyPromise = loadStore().catch(function (error) {
-      storeReadyPromise = null;
+  function part(key, loader) {
+    if (!partPromises[key]) {
+      partPromises[key] = loader().catch(function (error) {
+        delete partPromises[key];
+        throw error;
+      });
+    }
+    return partPromises[key];
+  }
+
+  /* ready(scope) — load only what the current page needs.
+   *   questions: false | "quiz" (live quiz only) | "all"
+   *   quizzes:   true | false
+   *   scores:    false | "week" | "mine" | ["week", "mine"] | "all"
+   *   week:      ISO week key for scores "week" (defaults to this week)
+   *   notes:     true | false
+   * Calling ready() with no scope keeps the old behaviour (load everything).
+   */
+  const FULL_SCOPE = { questions: "all", quizzes: true, scores: "all", notes: true };
+  async function ready(scope) {
+    scope = scope || lastScope || FULL_SCOPE;
+    lastScope = scope;
+    await authReady;
+    if (!session) return;
+    const jobs = [];
+    const scoreParts = [].concat(scope.scores || []);
+    if (scope.quizzes) jobs.push(part("quizzes", loadQuizzes));
+    if (scope.notes) jobs.push(part("notes", loadNotes));
+    if (scope.questions === "all") jobs.push(part("questions:all", loadAllQuestions));
+    else if (scope.questions === "quiz") jobs.push(part("questions:quiz", loadLiveQuizQuestions));
+    if (scoreParts.indexOf("all") >= 0) jobs.push(part("scores:all", loadAllScores));
+    else {
+      if (scoreParts.indexOf("week") >= 0) jobs.push(loadWeek(scope.week));
+      if (scoreParts.indexOf("mine") >= 0) jobs.push(part("scores:mine", loadMyScores));
+    }
+    try {
+      await Promise.all(jobs);
+    } catch (error) {
       console.error("Firestore load failed", error);
       throw error;
-    });
-    return storeReadyPromise;
+    }
+  }
+  // Leaderboard week picker: fetch one more week on demand.
+  function loadWeek(week) {
+    week = week || LocalStore.weekKey();
+    if (!session || partPromises["scores:all"]) return partPromises["scores:all"] || Promise.resolve();
+    return part("scores:week:" + week, function () { return loadWeekScores(week); });
   }
 
   function getQuestions(includeInactive) {
@@ -348,8 +438,9 @@
   }
   function getWeeks() {
     const found = {};
-    cache.scores.forEach(function (score) { found[score.week] = true; });
-    found[LocalStore.weekKey()] = true;
+    cache.scores.forEach(function (score) { if (score.week) found[score.week] = true; });
+    // Scores are no longer all downloaded, so offer the last 12 weeks explicitly.
+    for (let i = 0; i < 12; i++) found[LocalStore.weekKey(Date.now() - i * 7 * 86400000)] = true;
     return Object.keys(found).sort().reverse();
   }
 
@@ -423,6 +514,7 @@
 
   window.Store = Object.assign({}, LocalStore, {
     ready: ready,
+    loadWeek: loadWeek,
     getQuestions: getQuestions,
     getQuestion: getQuestion,
     saveQuestion: saveQuestion,

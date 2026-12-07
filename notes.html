@@ -272,7 +272,7 @@
         // refresh when Firebase session becomes ready
         if (Auth.ready) {
           Auth.ready().then(function () {
-            return Store.ready ? Store.ready() : null;
+            return Store.ready ? Store.ready({ notes: true }) : null;
           }).then(function () {
             sess = Auth.current();
             renderBrand();

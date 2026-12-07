@@ -166,7 +166,7 @@
   <script src="js/firebase-adapter.js"></script>
   <script>
     (async function () {
-      await Promise.all([Auth.ready(), Store.ready()]);
+      await Promise.all([Auth.ready(), Store.ready({ quizzes: true, notes: true, scores: ["week", "mine"] })]);
       let sess = Auth.current();
 
       function renderBrand() {
@@ -238,8 +238,6 @@
         document.getElementById("stat-avg").textContent = stats.attempts ? stats.average + "%" : "—";
         document.getElementById("stat-rank").textContent = rankIdx >= 0 ? "#" + (rankIdx + 1) : "—";
 
-        const qEl = document.getElementById("stat-questions");
-        if (qEl) qEl.textContent = String(Store.getQuestions().length);
       }
 
       function route() {
@@ -253,9 +251,11 @@
       }
 
       function init() {
+        // The question bank is no longer downloaded on the home page; only
+        // overwrite the static count when questions are available (demo mode).
         const qs = Store.getQuestions().length;
         const sq = document.getElementById("stat-questions");
-        if (sq) sq.textContent = String(qs);
+        if (sq && qs) sq.textContent = String(qs);
 
         route();
 
