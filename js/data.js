@@ -1,243 +1,243 @@
 /* St John Trauma Quiz — seed question bank */
 window.SEED_QUESTIONS = [
   {
-    id: "q1",
-    dim: "primary",
-    tag: "Primary survey",
-    stem: "An adult is unresponsive and not breathing normally. What does the case system demand first?",
-    context: "Your four-person team is on scene. Num 2–4 are beside you.",
-    options: [
+    "id": "q1",
+    "dim": "primary",
+    "tag": "Primary survey",
+    "stem": "An adult is not responding and not breathing normally. What must your team do first?",
+    "context": "Your team of four has arrived. Num 2–4 are next to you.",
+    "options": [
       "Start DRABCD and treat life threats as you find them",
       "Start a quick head-to-toe check so no injury is missed",
-      "Get a bystander history first, then begin DRABCD",
-      "Send Num 2 and 3 to head-to-toe while Num 1 checks D"
+      "Ask bystanders what happened first, then start DRABCD",
+      "Send Num 2 and 3 to check head-to-toe while Num 1 checks D"
     ],
-    answer: 0,
-    note: "DRABCD governs the whole case. Immediate threats interrupt everything else — Secondary Survey opens only when the casualty is stable and nothing more urgent remains.",
-    active: true
+    "answer": 0,
+    "note": "DRABCD comes first in every case. Anything life-threatening is treated straight away. Secondary Survey only starts when the casualty is stable and nothing more urgent is left.",
+    "active": true
   },
   {
-    id: "q2",
-    dim: "gate",
-    tag: "Gate",
-    stem: "When is the team allowed to enter Secondary Survey?",
-    context: "Primary survey is underway. Decide the gate carefully — this is a favourite competition check.",
-    options: [
-      "DRABCD complete and Num 1 has given the opening report",
-      "Airway is clear and the casualty responds to voice",
-      "DRABCD complete and the ambulance has been called",
-      "DRABCD complete, nothing more urgent, casualty stable"
+    "id": "q2",
+    "dim": "gate",
+    "tag": "Gate",
+    "stem": "When can the team start the Secondary Survey?",
+    "context": "You are in the middle of DRABCD. This is a common competition question.",
+    "options": [
+      "DRABCD done and Num 1 has given the first report",
+      "Airway is clear and the casualty answers when you talk",
+      "DRABCD done and the ambulance has been called",
+      "DRABCD done, nothing more urgent, casualty stable"
     ],
-    answer: 3,
-    note: "The gate is explicit: primary survey complete + nothing more urgent + casualty stable. Rushing into Secondary Survey while a life threat is open is a common deduction.",
-    active: true
+    "answer": 3,
+    "note": "Three things must be true: DRABCD is done, nothing more urgent is left, and the casualty is stable. Starting Secondary Survey while a life threat is still there loses marks.",
+    "active": true
   },
   {
-    id: "q3",
-    dim: "roles",
-    tag: "Team roles",
-    stem: "Who leads the team and prioritises findings during the case?",
-    context: "Findings are called out in parallel by the team.",
-    options: [
-      "Num 2, upper-body examiner",
-      "Num 4, scene and general",
+    "id": "q3",
+    "dim": "roles",
+    "tag": "Team roles",
+    "stem": "Who leads the team and decides what to do first?",
+    "context": "Team members call out what they find at the same time.",
+    "options": [
+      "Num 2, checks the upper body",
+      "Num 4, scene and general jobs",
       "Num 1, the team leader",
-      "The Num who made the finding"
+      "The Num who found the problem"
     ],
-    answer: 2,
-    note: "Num 1 leads. Everyone reports important findings to Num 1; Num 1 prioritises and assigns. Finding something does not make you the decision-maker.",
-    active: true
+    "answer": 2,
+    "note": "Num 1 leads. Everyone tells Num 1 what they find, and Num 1 decides what is most urgent and who does it. Finding a problem does not make you the decision-maker.",
+    "active": true
   },
   {
-    id: "q4",
-    dim: "roles",
-    tag: "Team roles",
-    stem: "In Secondary Survey, Num 2 is responsible for —",
-    context: "Same four positions, same colours. All four work in parallel.",
-    options: [
-      "Lower-part head-to-toe examination",
+    "id": "q4",
+    "dim": "roles",
+    "tag": "Team roles",
+    "stem": "In Secondary Survey, what is Num 2's job?",
+    "context": "The four Nums work at the same time.",
+    "options": [
+      "Checking the lower half of the body",
       "Scene safety and general support jobs",
-      "Leading and prioritising findings",
-      "Upper-part head-to-toe examination"
+      "Leading the team and setting priorities",
+      "Checking the upper half of the body"
     ],
-    answer: 3,
-    note: "Stable split: Num 2 upper · Num 3 lower · Num 4 scene/general · Num 1 leads. Important findings go to Num 1 immediately.",
-    active: true
+    "answer": 3,
+    "note": "Num 2 checks the upper half of the body · Num 3 the lower half · Num 4 scene and general jobs · Num 1 leads. Important findings go to Num 1 straight away.",
+    "active": true
   },
   {
-    id: "q5",
-    dim: "roles",
-    tag: "Team roles",
-    stem: "In Secondary Survey, Num 3 is responsible for —",
-    context: "Same four positions, same colours. All four work in parallel.",
-    options: [
-      "Lower-part head-to-toe examination",
-      "Upper-part head-to-toe examination",
+    "id": "q5",
+    "dim": "roles",
+    "tag": "Team roles",
+    "stem": "In Secondary Survey, what is Num 3's job?",
+    "context": "The four Nums work at the same time.",
+    "options": [
+      "Checking the lower half of the body",
+      "Checking the upper half of the body",
       "Scene safety and general support jobs",
-      "Leading and prioritising findings"
+      "Leading the team and setting priorities"
     ],
-    answer: 0,
-    note: "Num 3 takes the lower part. All four work in parallel; important findings are reported to Num 1 immediately, not at the end.",
-    active: true
+    "answer": 0,
+    "note": "Num 3 checks the lower half of the body. Everyone works at the same time and tells Num 1 about important findings straight away, not at the end.",
+    "active": true
   },
   {
-    id: "q6",
-    dim: "roles",
-    tag: "Team roles",
-    stem: "Which best describes Num 4's role in the four-person system?",
-    context: "Think about what keeps the casualty-focused Nums free to work.",
-    options: [
-      "Upper-part head-to-toe examination",
+    "id": "q6",
+    "dim": "roles",
+    "tag": "Team roles",
+    "stem": "What is Num 4's job in the four-person team?",
+    "context": "Think about what lets the other Nums focus on the casualty.",
+    "options": [
+      "Checking the upper half of the body",
       "Scene safety and general support jobs",
-      "Lower-part head-to-toe examination",
-      "Leading and prioritising findings"
+      "Checking the lower half of the body",
+      "Leading the team and setting priorities"
     ],
-    answer: 1,
-    note: "Num 4 covers scene and general jobs so the others can focus on the casualty. The handover is Num 1's job.",
-    active: true
+    "answer": 1,
+    "note": "Num 4 handles scene safety and general jobs so the others can focus on the casualty. The handover is Num 1's job.",
+    "active": true
   },
   {
-    id: "q7",
-    dim: "loop",
-    tag: "Report & treat",
-    stem: "A new finding is discovered. What is the correct working loop?",
-    context: "Think of the master map: finding → report → priority → treatment → result.",
-    options: [
-      "Treat at once → report to Num 1 → reassess result",
-      "Report to Num 1 → treat → hand over → reassess at end",
-      "Report to Num 1 → prioritise/assign → treat → reassess",
-      "Collect all findings → report to Num 1 → treat together"
+    "id": "q7",
+    "dim": "loop",
+    "tag": "Report & treat",
+    "stem": "Someone finds a new problem. What is the correct order of steps?",
+    "context": "Think of the main flow: find → report → decide → treat → check the result.",
+    "options": [
+      "Treat at once → tell Num 1 → check the result",
+      "Tell Num 1 → treat → hand over → check at the end",
+      "Tell Num 1 → Num 1 decides who does it → treat → check",
+      "Collect all problems → tell Num 1 → treat together"
     ],
-    answer: 2,
-    note: "The working loop is finding → report Num 1 → prioritise/assign → treatment → reassessment/result. Then continue — or return if the situation demands it.",
-    active: true
+    "answer": 2,
+    "note": "Find the problem → tell Num 1 → Num 1 decides what comes first and who does it → treat → check if it worked. Then carry on, or go back to DRABCD if needed.",
+    "active": true
   },
   {
-    id: "q8",
-    dim: "gate",
-    tag: "Return gate",
-    stem: "Mid-Secondary Survey, the casualty deteriorates and a life threat appears. Where do you go?",
-    context: "This is the corrected distinction trainers keep hitting.",
-    options: [
+    "id": "q8",
+    "dim": "gate",
+    "tag": "Return gate",
+    "stem": "During the Secondary Survey, the casualty gets worse and a life threat appears. What do you do?",
+    "context": "Trainers check this a lot.",
+    "options": [
       "Treat it, then continue the survey",
-      "Return to DRABCD immediately",
-      "Finish this region, then go back",
+      "Go back to DRABCD straight away",
+      "Finish this body part, then go back",
       "Restart the survey from the head"
     ],
-    answer: 1,
-    note: "Life threat / condition change = return to DRABCD. Treatment reassessment is a local loop; a new life threat is a different door — it pulls the whole team back to primary survey.",
-    active: true
+    "answer": 1,
+    "note": "If the casualty gets worse or a life threat appears, go back to DRABCD. Checking one treatment is a small loop; a new life threat sends the whole team back to the start.",
+    "active": true
   },
   {
-    id: "q9",
-    dim: "loop",
-    tag: "Reassess",
-    stem: "After treatment, what closes the loop?",
-    context: "Two different reassessments get confused in exams — keep them apart.",
-    options: [
-      "Return to DRABCD and repeat the primary survey",
-      "Record the treatment and move to the next region",
-      "Tell Num 1 it is done and move on to handover",
-      "Reassess the result, then continue or escalate"
+    "id": "q9",
+    "dim": "loop",
+    "tag": "Reassess",
+    "stem": "After giving treatment, what should you do next?",
+    "context": "Two kinds of re-checking are often mixed up in exams.",
+    "options": [
+      "Go back to DRABCD and repeat everything",
+      "Write down the treatment and move to the next body part",
+      "Tell Num 1 it is done and move to handover",
+      "Check if it worked, then carry on or get more help"
     ],
-    answer: 3,
-    note: "Treatment reassessment checks whether the intervention worked. If the case is no longer stable, the door back to DRABCD is open again — those are two different loops.",
-    active: true
+    "answer": 3,
+    "note": "Check whether the treatment worked. If the casualty is no longer stable, go back to DRABCD. These are two different loops.",
+    "active": true
   },
   {
-    id: "q10",
-    dim: "gate",
-    tag: "Return gate",
-    stem: "How is treatment reassessment different from returning to DRABCD?",
-    context: "The examiner loves this contrast.",
-    options: [
-      "Reassessment checks the treatment; DRABCD return is for a new life threat",
-      "Reassessment is done by Num 1; DRABCD return is done by the whole team",
-      "Reassessment happens at handover; DRABCD return follows every treatment",
-      "Both mean repeating DRABCD; only the person doing it changes"
+    "id": "q10",
+    "dim": "gate",
+    "tag": "Return gate",
+    "stem": "What is the difference between re-checking a treatment and going back to DRABCD?",
+    "context": "Examiners like to test this.",
+    "options": [
+      "Re-checking sees if a treatment worked; going back to DRABCD is for a new life threat",
+      "Re-checking is done by Num 1; going back to DRABCD is done by the whole team",
+      "Re-checking is done at handover; going back to DRABCD happens after every treatment",
+      "Both mean repeating DRABCD; only the person doing it is different"
     ],
-    answer: 0,
-    note: "Keep the two loops apart: reassessment is local to a treatment; a new life threat is a different door — it returns the team to primary survey.",
-    active: true
+    "answer": 0,
+    "note": "Keep them separate: re-checking looks at one treatment. A new life threat is different: it sends the team back to DRABCD.",
+    "active": true
   },
   {
-    id: "q11",
-    dim: "loop",
-    tag: "Report & treat",
-    stem: "During Secondary Survey, important findings should be —",
-    context: "Parallel work still has a reporting line.",
-    options: [
-      "Saved for Num 1 at the end",
+    "id": "q11",
+    "dim": "loop",
+    "tag": "Report & treat",
+    "stem": "During Secondary Survey, important findings should be —",
+    "context": "Everyone works at the same time, but they still report to one person.",
+    "options": [
+      "Saved for Num 1 until the end",
       "Treated first, then told to Num 1",
-      "Reported immediately to Num 1",
+      "Told to Num 1 straight away",
       "Shared with the nearest teammate"
     ],
-    answer: 2,
-    note: "All four act in parallel, but findings do not travel sideways — they go straight to Num 1 so priorities can be set.",
-    active: true
+    "answer": 2,
+    "note": "All four work at the same time, but findings go straight to Num 1, not to each other, so Num 1 can decide what comes first.",
+    "active": true
   },
   {
-    id: "q12",
-    dim: "loop",
-    tag: "Handover",
-    stem: "At the stable finish, who delivers the ordered handover?",
-    context: "Monitoring and transfer prep are done. The report must be ordered.",
-    options: [
-      "Num 4, who held the scene",
-      "Num 1, in a clear ordered report",
-      "Each Num reports their own region",
+    "id": "q12",
+    "dim": "loop",
+    "tag": "Handover",
+    "stem": "At the end, who gives the handover report?",
+    "context": "The casualty is stable and ready to be handed over. The report must be in order.",
+    "options": [
+      "Num 4, who looked after the scene",
+      "Num 1, in one clear report in order",
+      "Each Num reports their own body part",
       "The Num who treated the worst injury"
     ],
-    answer: 1,
-    note: "Num 1 delivers the ordered handover. Parallel work on the way in does not mean parallel speech on the way out — the handover is structured and single-voiced.",
-    active: true
+    "answer": 1,
+    "note": "Num 1 gives the handover. The team works together, but only one person speaks at handover, in a clear order.",
+    "active": true
   },
   {
-    id: "q13",
-    dim: "primary",
-    tag: "Primary survey",
-    stem: "What is the purpose of the primary survey (DRABCD)?",
-    context: "Do not confuse it with the detailed examination that follows.",
-    options: [
+    "id": "q13",
+    "dim": "primary",
+    "tag": "Primary survey",
+    "stem": "What is DRABCD for?",
+    "context": "Do not mix it up with the detailed check that comes after.",
+    "options": [
       "A detailed head-to-toe check for all injuries",
-      "A quick history of what happened and any past illness",
-      "A full set of vital signs to record for handover",
-      "A rapid check to find and treat immediate life threats"
+      "Asking what happened and about past illnesses",
+      "Taking a full set of readings for handover",
+      "A quick check to find and treat life threats"
     ],
-    answer: 3,
-    note: "Primary survey is rapid and threat-focused. The detailed head-to-toe belongs to Secondary Survey — and only after the gate is open.",
-    active: true
+    "answer": 3,
+    "note": "DRABCD is quick and looks for life threats. The detailed head-to-toe check is the Secondary Survey, and it only comes after.",
+    "active": true
   },
   {
-    id: "q14",
-    dim: "primary",
-    tag: "Primary survey",
-    stem: "Which statement about immediate threats is correct?",
-    context: "One line decides the mark.",
-    options: [
-      "They interrupt other work and are treated first",
-      "They are treated once the current region is done",
-      "They are noted and treated after Secondary Survey",
+    "id": "q14",
+    "dim": "primary",
+    "tag": "Primary survey",
+    "stem": "Which sentence about life-threatening problems is correct?",
+    "context": "One sentence decides the mark.",
+    "options": [
+      "They stop other work and are treated first",
+      "They are treated once the current body part is done",
+      "They are written down and treated after Secondary Survey",
       "They are treated by Num 4 so others keep working"
     ],
-    answer: 0,
-    note: "Immediate threats interrupt. Anyone may notice them; the system still routes decisions through Num 1.",
-    active: true
+    "answer": 0,
+    "note": "Life threats come first and stop everything else. Anyone can spot one, but decisions still go through Num 1.",
+    "active": true
   },
   {
-    id: "q15",
-    dim: "roles",
-    tag: "Team roles",
-    stem: "Four Nums work in parallel during Secondary Survey. How should they operate?",
-    context: "Parallel does not mean disconnected.",
-    options: [
-      "All four work in parallel; findings are shared at handover",
-      "Num 2 and 3 examine while Num 1 and 4 wait to treat",
-      "All four work in parallel; key findings go to Num 1 at once",
-      "Each Num examines and treats their own region alone"
+    "id": "q15",
+    "dim": "roles",
+    "tag": "Team roles",
+    "stem": "In Secondary Survey, the four Nums work at the same time. How should they work?",
+    "context": "Working at the same time does not mean working alone.",
+    "options": [
+      "All four work together; findings are shared at handover",
+      "Num 2 and 3 check while Num 1 and 4 wait to treat",
+      "All four work together; key findings go to Num 1 at once",
+      "Each Num checks and treats their own body part alone"
     ],
-    answer: 2,
-    note: "Parallel work with a single reporting line. That is the whole point of the four-person map.",
-    active: true
+    "answer": 2,
+    "note": "Everyone works at the same time, with one person to report to: Num 1.",
+    "active": true
   }
 ];
