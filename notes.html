@@ -198,8 +198,9 @@
       }
 
       function orderValue(value) {
+        if (value === null || value === undefined || value === "") return 9999;
         const n = Number(value);
-        return Number.isFinite(n) && n > 0 ? n : 9999;
+        return Number.isFinite(n) && n >= 0 ? n : 9999;
       }
 
       function renderList() {

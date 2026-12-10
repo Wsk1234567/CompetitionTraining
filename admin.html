@@ -357,14 +357,14 @@
         <div class="field-row">
           <div class="field">
             <label for="note-chapter-order">Chapter order</label>
-            <input id="note-chapter-order" type="number" min="1" max="9999" step="1" value="1" required />
+            <input id="note-chapter-order" type="number" min="0" max="9999" step="1" value="1" required />
           </div>
           <div class="field">
             <label for="note-item-order">File order</label>
             <input id="note-item-order" type="number" min="1" max="9999" step="1" value="1" required />
           </div>
         </div>
-        <p class="hint" style="margin-top:-8px">Lower numbers appear first. Use the same chapter order for files under one heading.</p>
+        <p class="hint" style="margin-top:-8px">Lower numbers appear first (chapter order can be 0). Use the same chapter order for files under one heading.</p>
         <div class="field">
           <label for="note-title">Title</label>
           <input id="note-title" type="text" placeholder="e.g. DRABCD quick sheet" required />
@@ -789,8 +789,9 @@
       }
 
       function noteOrder(value) {
+        if (value === null || value === undefined || value === "") return 9999;
         const n = Number(value);
-        return Number.isFinite(n) && n > 0 ? n : 9999;
+        return Number.isFinite(n) && n >= 0 ? n : 9999;
       }
 
       function compareNotes(a, b) {
@@ -1091,7 +1092,8 @@
           e.preventDefault();
           const id = $("note-id").value;
           const chapter = $("note-chapter").value.trim();
-          const chapterOrder = Math.max(1, Math.min(9999, Number($("note-chapter-order").value) || 1));
+          const chapterOrderRaw = Number($("note-chapter-order").value);
+          const chapterOrder = Number.isFinite(chapterOrderRaw) ? Math.max(0, Math.min(9999, Math.round(chapterOrderRaw))) : 1;
           const itemOrder = Math.max(1, Math.min(9999, Number($("note-item-order").value) || 1));
           const title = $("note-title").value.trim();
           if (!chapter || !title) return;
