@@ -136,10 +136,10 @@
       </div>
 
       <div class="btn-row mt-16">
-        <a class="btn btn-accent" href="quiz.html" id="btn-retry">Run the drill again</a>
+        <a class="btn btn-accent" href="quiz.html" id="btn-retry">Back to quizzes</a>
         <a class="btn btn-ghost" href="leaderboard.html">Leaderboard</a>
       </div>
-      <p class="foot">Your best score this week is what counts on the board.</p>
+      <p class="foot">Each quiz can only be taken once.</p>
     </section>
   </div>
 
@@ -154,7 +154,7 @@
   <script>
     (async function () {
       const requestedQuizId = new URLSearchParams(location.search).get("id");
-      await Promise.all([Auth.ready(), Store.ready({ quizzes: true, questions: requestedQuizId ? "quiz" : false })]);
+      await Promise.all([Auth.ready(), Store.ready({ quizzes: true, questions: requestedQuizId ? "quiz" : false, scores: "mine" })]);
       const sess = Auth.current();
       if (!sess || sess.role !== "student") {
         location.href = "index.html";
@@ -165,7 +165,12 @@
       let startedAt = 0;
 
       const published = Store.getPublishedQuiz();
-      const activeQuiz = published && requestedQuizId === published.id ? published : null;
+      // One attempt per quiz: a saved score for this quiz means it is finished.
+      function myAttempt(quizId) {
+        return Store.getScores().find(function (s) { return s.studentId === sess.uid && s.quizId === quizId; }) || null;
+      }
+      const alreadyDone = published && requestedQuizId === published.id && myAttempt(published.id);
+      const activeQuiz = published && requestedQuizId === published.id && !alreadyDone ? published : null;
       const all = activeQuiz ? Store.getQuizQuestions(activeQuiz) : [];
       // Shuffle but keep answer mapping; limit to 10 for weekly drill length
       const QUESTIONS = shuffle(all.slice()).slice(0, 10).map(function (q) {
@@ -221,9 +226,12 @@
             ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 12.5l2.6 2.6L16.8 9"/><circle cx="12" cy="12" r="8.5"/></svg>'
             : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></svg>';
           const questions = (quiz.questionIds || []).length;
-          const action = available
-            ? '<a class="btn btn-primary btn-sm quiz-state" href="quiz.html?id=' + encodeURIComponent(quiz.id) + '">Available</a>'
-            : '<button class="btn btn-ghost btn-sm quiz-state" type="button" disabled>Locked</button>';
+          const done = myAttempt(quiz.id);
+          const action = done
+            ? '<button class="btn btn-ghost btn-sm quiz-state" type="button" disabled>Completed · ' + escapeHtml(done.score) + '%</button>'
+            : available
+              ? '<a class="btn btn-primary btn-sm quiz-state" href="quiz.html?id=' + encodeURIComponent(quiz.id) + '">Available</a>'
+              : '<button class="btn btn-ghost btn-sm quiz-state" type="button" disabled>Locked</button>';
           return (
             '<div class="quiz-directory-row' + (available ? " available" : "") + '">' +
               '<div class="quiz-directory-icon" aria-hidden="true">' + icon + '</div>' +
@@ -342,6 +350,8 @@
         // persist score
         const week = Store.weekKey();
         Store.saveScore({
+          // Fixed id: one score per student per quiz. Students cannot update a score, so a second save is refused.
+          id: activeQuiz.id + "__" + sess.uid,
           studentId: sess.uid,
           name: sess.name,
           className: sess.className,
@@ -397,7 +407,7 @@
         const list = $("focus-list");
         if (!missed.length) {
           list.innerHTML =
-            '<li><span class="focus-num">✓</span><div><b>Nothing missed.</b> Try again to hold the streak, or review past weeks on the board.</div></li>';
+            '<li><span class="focus-num">✓</span><div><b>Nothing missed.</b> Great work. Check the board to see where you stand.</div></li>';
         } else {
           list.innerHTML = missed.map(function (m, i) {
             return '<li><span class="focus-num">' + (i + 1) + '</span><div><b></b><br /><span class="note-text"></span></div></li>';
@@ -417,7 +427,8 @@
         $("view-quiz").classList.add("hidden");
         $("brand-sub").textContent = "Choose an available paper";
         renderCatalog();
-        if (requestedQuizId) UI.toast("That quiz is locked.");
+        if (alreadyDone) UI.toast("You have already completed this quiz. Each quiz can only be taken once.");
+        else if (requestedQuizId) UI.toast("That quiz is locked.");
         return;
       }
 
@@ -425,7 +436,6 @@
       $("view-quiz").classList.remove("hidden");
       startedAt = Date.now();
       $("brand-sub").textContent = activeQuiz.name || "This week's quiz";
-      $("btn-retry").href = "quiz.html?id=" + encodeURIComponent(activeQuiz.id);
       if (!QUESTIONS.length) {
         $("q-stem").textContent = "No quiz is live right now.";
         $("q-context").textContent = "Your trainer will publish this week’s quiz soon. Check back later.";

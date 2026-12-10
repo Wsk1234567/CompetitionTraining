@@ -213,7 +213,10 @@
         const quizSub = document.getElementById("hub-quiz-sub");
         if (published) {
           quizTitle.textContent = published.name || "Weekly quiz";
-          quizSub.textContent = "This week’s drill is live · jump in and set your score";
+          const done = Store.getScores().find(function (sc) { return sc.studentId === sess.uid && sc.quizId === published.id; });
+          quizSub.textContent = done
+            ? "Completed · you scored " + done.score + "% (one attempt per quiz)"
+            : "This week’s drill is live · one attempt only, take your time";
         } else {
           quizTitle.textContent = "Weekly quiz";
           quizSub.textContent = "No quiz live yet — your trainer will publish one soon";
