@@ -172,8 +172,9 @@
       const alreadyDone = published && requestedQuizId === published.id && myAttempt(published.id);
       const activeQuiz = published && requestedQuizId === published.id && !alreadyDone ? published : null;
       const all = activeQuiz ? Store.getQuizQuestions(activeQuiz) : [];
-      // Shuffle but keep answer mapping; limit to 10 for weekly drill length
-      const QUESTIONS = shuffle(all.slice()).slice(0, 10).map(function (q) {
+      // Every student gets every question of the chapter quiz, in the quiz set's order.
+      // Only the option order is shuffled; the answer index is remapped to match.
+      const QUESTIONS = all.map(function (q) {
         const idx = q.options.map(function (_, i) { return i; });
         shuffle(idx);
         return {
