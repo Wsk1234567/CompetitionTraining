@@ -471,7 +471,7 @@
     removeById(cache.notes, id);
     return true;
   }
-  async function setNoteStatus(id, status, title, chapter, chapterOrder, itemOrder) {
+  async function setNoteStatus(id, status, title, chapter, chapterOrder, itemOrder, file) {
     const note = getNote(id);
     if (!note) return null;
     note.status = status;
@@ -479,6 +479,12 @@
     if (chapter !== undefined && chapter !== null) note.chapter = String(chapter);
     if (chapterOrder !== undefined && chapterOrder !== null) note.chapterOrder = Number(chapterOrder);
     if (itemOrder !== undefined && itemOrder !== null) note.itemOrder = Number(itemOrder);
+    if (file && file.driveUrl) {
+      const driveUrl = String(file.driveUrl).trim();
+      if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(driveUrl)) throw new Error("Enter a valid Google Drive sharing link.");
+      note.driveUrl = driveUrl;
+      note.fileType = file.fileType === "PPT" || file.fileType === "PDF" ? file.fileType : LocalStore.detectNoteFileType(driveUrl, note.title);
+    }
     if (status === "published" && !note.publishedAt) note.publishedAt = now();
     note.updatedAt = now();
     await db.collection("notes").doc(id).set(note, { merge: true });
@@ -498,7 +504,7 @@
       title: String(note.title || "Untitled note"),
       remark: String(note.remark || ""),
       driveUrl: driveUrl,
-      fileType: LocalStore.detectNoteFileType(driveUrl, note.title),
+      fileType: note.fileType === "PPT" || note.fileType === "PDF" ? note.fileType : LocalStore.detectNoteFileType(driveUrl, note.title),
       uploaderUid: session.uid,
       uploaderName: session.name,
       uploaderTeam: session.className || "",

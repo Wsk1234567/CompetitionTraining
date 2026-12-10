@@ -350,7 +350,7 @@
     return true;
   }
 
-  function setNoteStatus(id, status, title, chapter, chapterOrder, itemOrder) {
+  function setNoteStatus(id, status, title, chapter, chapterOrder, itemOrder, file) {
     const db = ensure();
     const n = db.notes.find(function (x) { return x.id === id; });
     if (!n) return null;
@@ -359,6 +359,12 @@
     if (chapter !== undefined && chapter !== null) n.chapter = String(chapter);
     if (chapterOrder !== undefined && chapterOrder !== null) n.chapterOrder = Number(chapterOrder);
     if (itemOrder !== undefined && itemOrder !== null) n.itemOrder = Number(itemOrder);
+    if (file && file.driveUrl) {
+      const driveUrl = String(file.driveUrl).trim();
+      if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(driveUrl)) throw new Error("Enter a valid Google Drive sharing link.");
+      n.driveUrl = driveUrl;
+      n.fileType = file.fileType === "PPT" || file.fileType === "PDF" ? file.fileType : detectNoteFileType(driveUrl, n.title);
+    }
     if (status === "published" && !n.publishedAt) n.publishedAt = Date.now();
     n.updatedAt = Date.now();
     write(db);
@@ -389,7 +395,7 @@
 
   function submitNoteLink(note) {
     const rec = Object.assign({}, note, {
-      fileType: detectNoteFileType(note && note.driveUrl, note && note.title),
+      fileType: note && (note.fileType === "PPT" || note.fileType === "PDF") ? note.fileType : detectNoteFileType(note && note.driveUrl, note && note.title),
       status: "pending"
     });
     return Promise.resolve(saveNote(rec));

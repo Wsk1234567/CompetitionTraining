@@ -370,10 +370,17 @@
           <input id="note-title" type="text" placeholder="e.g. DRABCD quick sheet" required />
         </div>
         <div class="field" id="note-drive-field">
-          <label for="note-drive-url">Google Drive sharing link</label>
+          <label for="note-drive-url" id="note-drive-label">Google Drive sharing link</label>
           <input id="note-drive-url" type="url" placeholder="https://drive.google.com/..." />
-          <p class="hint">Share → General access → Anyone with the link → Viewer.</p>
-          <p class="hint"><span class="chip navy" id="note-type-detected">Detected: PDF</span></p>
+          <p class="hint" id="note-drive-hint">Share → General access → Anyone with the link → Viewer.</p>
+        </div>
+        <div class="field">
+          <label for="note-file-type">File type</label>
+          <select id="note-file-type">
+            <option value="PDF">PDF</option>
+            <option value="PPT">PPT</option>
+          </select>
+          <p class="hint" id="note-type-detected">Detected from the link: PDF</p>
         </div>
         <div class="field" id="note-remark-field">
           <label for="note-remark">Description</label>
@@ -856,17 +863,26 @@
         $("note-modal-heading").textContent = isNew ? "Add Drive note" : "Edit note";
         $("note-modal-sub").textContent = isNew
           ? "Paste a Google Drive Viewer link. The file stays in your Drive."
-          : "Update the title and its position on the student notes page.";
-        $("note-drive-field").classList.toggle("hidden", !isNew);
+          : "Update the title, its position, or replace the file with a new Google Drive link.";
+        $("note-drive-label").textContent = isNew ? "Google Drive sharing link" : "File link (paste a new link to replace the slide)";
+        $("note-drive-hint").textContent = isNew
+          ? "Share → General access → Anyone with the link → Viewer."
+          : "Keep this link to keep the current file. New file: Share → General access → Anyone with the link → Viewer.";
         $("note-remark-field").classList.toggle("hidden", !isNew);
         $("note-save").textContent = isNew ? "Add note" : "Save changes";
-        updateDetectedNoteType();
+        noteTypeTouched = false;
+        $("note-file-type").value = isNew
+          ? Store.detectNoteFileType("", "")
+          : (note.fileType || Store.detectNoteFileType(note.driveUrl, note.title));
+        updateDetectedNoteType(!isNew);
         $("note-title").focus();
       }
 
-      function updateDetectedNoteType() {
+      let noteTypeTouched = false;
+      function updateDetectedNoteType(keepSelection) {
         const type = Store.detectNoteFileType($("note-drive-url").value, $("note-title").value);
-        $("note-type-detected").textContent = "Detected: " + type;
+        $("note-type-detected").textContent = "Detected from the link: " + type;
+        if (keepSelection !== true && !noteTypeTouched) $("note-file-type").value = type;
       }
 
       function closeNoteTitleModal() {
@@ -1066,6 +1082,7 @@
         $("btn-new-note").addEventListener("click", function () { openNoteTitleModal(null); });
         $("note-drive-url").addEventListener("input", updateDetectedNoteType);
         $("note-title").addEventListener("input", updateDetectedNoteType);
+        $("note-file-type").addEventListener("change", function () { noteTypeTouched = true; });
         $("note-cancel").addEventListener("click", closeNoteTitleModal);
         $("note-modal").addEventListener("click", function (e) {
           if (e.target === $("note-modal")) closeNoteTitleModal();
@@ -1078,13 +1095,14 @@
           const itemOrder = Math.max(1, Math.min(9999, Number($("note-item-order").value) || 1));
           const title = $("note-title").value.trim();
           if (!chapter || !title) return;
+          const driveUrl = $("note-drive-url").value.trim();
+          const fileType = $("note-file-type").value === "PPT" ? "PPT" : "PDF";
+          if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(driveUrl)) {
+            UI.toast("Enter a valid Google Drive sharing link");
+            return;
+          }
           try {
             if (!id) {
-              const driveUrl = $("note-drive-url").value.trim();
-              if (!/^https:\/\/(drive|docs)\.google\.com\//i.test(driveUrl)) {
-                UI.toast("Enter a valid Google Drive sharing link");
-                return;
-              }
               await Store.submitNoteLink({
                 title: title,
                 chapter: chapter,
@@ -1092,11 +1110,11 @@
                 itemOrder: itemOrder,
                 remark: $("note-remark").value.trim(),
                 driveUrl: driveUrl,
-                fileType: Store.detectNoteFileType(driveUrl, title),
+                fileType: fileType,
                 status: "pending"
               });
             } else {
-              await Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title, chapter, chapterOrder, itemOrder);
+              await Store.setNoteStatus(id, (Store.getNote(id) || {}).status || "pending", title, chapter, chapterOrder, itemOrder, { driveUrl: driveUrl, fileType: fileType });
             }
             closeNoteTitleModal();
             UI.toast(id ? "Note updated" : "Drive note added");
